@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="QUIZLIVE.client/QUIZLIVE.client.csproj" Id="87775069-c8c5-4aee-9206-28b2a9ecf4fe" />
+  <Project Path="QUIZLIVE.server/QUIZLIVE.server.csproj" />
+</Solution>
