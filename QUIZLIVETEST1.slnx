@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="QUIZLIVE.client/QUIZLIVE.client.csproj" Id="87775069-c8c5-4aee-9206-28b2a9ecf4fe" />
   <Project Path="QUIZLIVE.server/QUIZLIVE.server.csproj" />
+  <Project Path="QUIZLIVE.shared/QUIZLIVE.shared.csproj" Id="92b6f06c-abcb-43e5-8096-9d775cc22a3a" />
 </Solution>
