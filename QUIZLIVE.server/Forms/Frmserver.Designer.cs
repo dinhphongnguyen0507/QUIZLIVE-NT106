@@ -30,6 +30,7 @@
         {
             btnStartServer = new Button();
             txtlog = new TextBox();
+            btnTestDatabase = new Button();
             SuspendLayout();
             // 
             // btnStartServer
@@ -52,14 +53,25 @@
             txtlog.Size = new Size(664, 197);
             txtlog.TabIndex = 1;
             // 
-            // Form1
+            // btnTestDatabase
+            // 
+            btnTestDatabase.Location = new Point(12, 337);
+            btnTestDatabase.Name = "btnTestDatabase";
+            btnTestDatabase.Size = new Size(113, 50);
+            btnTestDatabase.TabIndex = 2;
+            btnTestDatabase.Text = "Kiểm tra SQL";
+            btnTestDatabase.UseVisualStyleBackColor = true;
+            btnTestDatabase.Click += btnTestDatabase_Click;
+            // 
+            // Frmserver
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnTestDatabase);
             Controls.Add(txtlog);
             Controls.Add(btnStartServer);
-            Name = "Form1";
+            Name = "Frmserver";
             Text = "QuizLive Server";
             ResumeLayout(false);
             PerformLayout();
@@ -69,5 +81,6 @@
 
         private Button btnStartServer;
         private TextBox txtlog;
+        private Button btnTestDatabase;
     }
 }

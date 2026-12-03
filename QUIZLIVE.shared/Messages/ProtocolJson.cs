@@ -1,7 +1,7 @@
 ﻿
 using System.Text.Json;
 
-namespace QUIZLIVE.Shared.Messages
+namespace QUIZLIVE.shared.Messages
 {
     public static class ProtocolJson
     {

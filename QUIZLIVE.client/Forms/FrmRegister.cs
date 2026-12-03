@@ -1,49 +1,124 @@
-﻿using System;
+﻿
+using System;
 using System.Windows.Forms;
+
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
 
 namespace QUIZLIVE.client.Forms
 {
     public partial class FrmRegister : Form
     {
-        public FrmRegister()
+        private readonly ClientNetworkService _networkService;
+
+        public FrmRegister(ClientNetworkService networkService)
         {
             InitializeComponent();
+            _networkService = networkService;
         }
 
-        private void btnRegister_Click(object sender, EventArgs e)
+        private async void btnRegister_Click(object sender, EventArgs e)
         {
             string fullName = txtFullName.Text.Trim();
             string username = txtUsername.Text.Trim();
             string password = txtPassword.Text;
             string confirmPass = txtConfirmPass.Text;
 
-            // 1. Kiểm tra không được để trống ô nào
-            if (string.IsNullOrEmpty(fullName) || string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrWhiteSpace(fullName) ||
+                string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrEmpty(password) ||
+                string.IsNullOrEmpty(confirmPass))
             {
-                MessageBox.Show("Vui lòng nhập đầy đủ thông tin!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Vui lòng nhập đầy đủ thông tin!");
                 return;
             }
 
-            // 2. Kiểm tra tên đăng nhập không chứa khoảng trắng
-            if (username.Contains(" "))
+            if (username.Any(char.IsWhiteSpace))
             {
-                MessageBox.Show("Tên đăng nhập không được chứa khoảng trắng!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Username không được chứa khoảng trắng!");
                 return;
             }
 
-            // 3. Kiểm tra 2 lần nhập mật khẩu phải khớp nhau
             if (password != confirmPass)
             {
-                MessageBox.Show("Mật khẩu nhập lại không khớp!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Mật khẩu nhập lại không khớp!");
                 return;
             }
 
-            MessageBox.Show($"Dữ liệu hợp lệ!\nHọ tên: {fullName}\nUsername: {username}", "Sẵn sàng gửi Server");
+            btnRegister.Enabled = false;
+
+            try
+            {
+                RegisterRequest data = new RegisterRequest
+                {
+                    FullName = fullName,
+                    Username = username,
+                    Password = password
+                };
+
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.RegisterRequest,
+                    Data = ProtocolJson.ToElement(data)
+                };
+
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.RegisterResponse
+                    );
+
+                AuthResponse? result =
+                    ProtocolJson.ReadData<AuthResponse>(response.Data);
+
+                if (result == null)
+                {
+                    MessageBox.Show("Phản hồi từ Server không hợp lệ!");
+                    return;
+                }
+
+                if (result.Success)
+                {
+                    MessageBox.Show(
+                        "Đăng ký thành công! Bạn có thể đăng nhập.",
+                        "QuizLive",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information
+                    );
+
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                else
+                {
+                    MessageBox.Show(
+                        result.Message,
+                        "Đăng ký thất bại",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể đăng ký!\n" + ex.Message,
+                    "Lỗi kết nối",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    btnRegister.Enabled = true;
+            }
         }
 
         private void btnBack_Click(object sender, EventArgs e)
         {
-            this.Close();
+            Close();
         }
     }
 }
