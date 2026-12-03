@@ -3,10 +3,10 @@ using System;
 using System.Net.Sockets;
 namespace QUIZLIVE.server
 {
-    public partial class Form1 : Form
+    public partial class Frmserver : Form
     {
         TcpListener server;
-        public Form1()
+        public Frmserver()
         {
             InitializeComponent();
         }

@@ -1,6 +1,6 @@
 ﻿namespace QUIZLIVE.server
 {
-    partial class Form1
+    partial class Frmserver
     {
         /// <summary>
         ///  Required designer variable.
