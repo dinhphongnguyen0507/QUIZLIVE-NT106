@@ -111,8 +111,11 @@ namespace QUIZLIVE.server.Services
             return new AuthResponse
             {
                 Success = true,
-                Message = "Dang nhap thanh cong."
+                Message = "Dang nhap thanh cong.",
+                HostId = host.HostId,
+                FullName = host.FullName
             };
+
         }
     }
 }

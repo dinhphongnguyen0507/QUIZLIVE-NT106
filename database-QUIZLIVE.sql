@@ -1,0 +1,27 @@
+CREATE DATABASE QuizLiveDB_New;
+GO
+
+USE QuizLiveDB_New;
+GO
+
+SELECT DB_NAME() AS CurrentDatabase;
+
+USE QuizLiveDB_New;
+GO
+
+CREATE TABLE Hosts
+(
+    HostId INT IDENTITY(1,1) PRIMARY KEY,
+
+    Username VARCHAR(50) NOT NULL UNIQUE,
+
+    PasswordHash VARCHAR(64) NOT NULL,
+
+    PasswordSalt VARCHAR(64) NOT NULL,
+
+    FullName NVARCHAR(100) NOT NULL,
+
+    CreatedAt DATETIME2 NOT NULL
+        DEFAULT SYSDATETIME()
+);
+GO

@@ -15,10 +15,16 @@ namespace QUIZLIVE.client.Forms
 
         private void btnPlayer_Click(object? sender, EventArgs e)
         {
-            MessageBox.Show(
-                "Chuc nang Player se duoc lam o chang sau!",
-                "Thong bao"
-            );
+            using FrmPlayerJoin frm = new FrmPlayerJoin();
+            Hide();
+            try
+            {
+                frm.ShowDialog();
+            }
+            finally
+            {
+                Show();
+            }
         }
 
         private async void btnHost_Click(object? sender, EventArgs e)
