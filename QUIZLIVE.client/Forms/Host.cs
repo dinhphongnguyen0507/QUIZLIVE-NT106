@@ -6,11 +6,11 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 
-namespace QUIZLIVE.client.NewFolder
+namespace QUIZLIVE.client.Forms
 {
-    public partial class Form : System.Windows.Forms.Form
+    public partial class Host : System.Windows.Forms.Form
     {
-        public Form()
+        public Host()
         {
             InitializeComponent();
         }

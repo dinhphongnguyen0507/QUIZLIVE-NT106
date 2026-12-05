@@ -1,6 +1,6 @@
 ﻿namespace QUIZLIVE.client.Forms
 {
-    partial class Form
+    partial class Host
     {
         /// <summary>
         /// Required designer variable.
@@ -30,7 +30,7 @@
         {
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges3 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges4 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Form));
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Host));
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges1 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges2 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges5 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
@@ -79,7 +79,7 @@
             guna2PictureBox1.CustomizableEdges = customizableEdges1;
             guna2PictureBox1.Image = (Image)resources.GetObject("guna2PictureBox1.Image");
             guna2PictureBox1.ImageRotate = 0F;
-            guna2PictureBox1.Location = new Point(0, 0);
+            guna2PictureBox1.Location = new Point(-12, 3);
             guna2PictureBox1.Name = "guna2PictureBox1";
             guna2PictureBox1.ShadowDecoration.CustomizableEdges = customizableEdges2;
             guna2PictureBox1.Size = new Size(1060, 165);
@@ -207,14 +207,14 @@
             panel1.TabIndex = 12;
             panel1.Paint += panel1_Paint;
             // 
-            // Form
+            // Host
             // 
             AutoScaleMode = AutoScaleMode.None;
             BackColor = SystemColors.ControlLight;
             ClientSize = new Size(1060, 677);
             Controls.Add(panel1);
             Controls.Add(guna2CustomGradientPanel1);
-            Name = "Form";
+            Name = "Host";
             Text = "Host";
             WindowState = FormWindowState.Maximized;
             Load += Form_Load;
