@@ -18,12 +18,16 @@ namespace QUIZLIVE.client.Forms
         private void InitializeComponent()
         {
             pnlCard = new Panel();
+            txtSoLuong = new TextBox();
+            labelSoLuong = new Label();
+            txtMaPin = new TextBox();
+            labelMaPin = new Label();
             lblTitle = new Label();
             lblName = new Label();
             txtTitle = new TextBox();
             lblDescription = new Label();
             txtDescription = new TextBox();
-            btnSave = new Button();
+            btnNext = new Button();
             btnBack = new Button();
             lblLogo = new Label();
             pnlCard.SuspendLayout();
@@ -33,18 +37,59 @@ namespace QUIZLIVE.client.Forms
             // 
             pnlCard.Anchor = AnchorStyles.None;
             pnlCard.BackColor = Color.Gainsboro;
+            pnlCard.Controls.Add(txtSoLuong);
+            pnlCard.Controls.Add(labelSoLuong);
+            pnlCard.Controls.Add(txtMaPin);
+            pnlCard.Controls.Add(labelMaPin);
             pnlCard.Controls.Add(lblTitle);
             pnlCard.Controls.Add(lblName);
             pnlCard.Controls.Add(txtTitle);
             pnlCard.Controls.Add(lblDescription);
             pnlCard.Controls.Add(txtDescription);
-            pnlCard.Controls.Add(btnSave);
+            pnlCard.Controls.Add(btnNext);
             pnlCard.Controls.Add(btnBack);
-            pnlCard.Location = new Point(416, 179);
-            pnlCard.Margin = new Padding(4, 4, 4, 4);
+            pnlCard.Location = new Point(418, 114);
+            pnlCard.Margin = new Padding(4);
             pnlCard.Name = "pnlCard";
-            pnlCard.Size = new Size(750, 532);
+            pnlCard.Size = new Size(750, 729);
             pnlCard.TabIndex = 0;
+            pnlCard.Paint += pnlCard_Paint;
+            // 
+            // txtSoLuong
+            // 
+            txtSoLuong.Location = new Point(302, 463);
+            txtSoLuong.Name = "txtSoLuong";
+            txtSoLuong.Size = new Size(161, 31);
+            txtSoLuong.TabIndex = 12;
+            // 
+            // labelSoLuong
+            // 
+            labelSoLuong.AutoSize = true;
+            labelSoLuong.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            labelSoLuong.ForeColor = Color.FromArgb(64, 56, 79);
+            labelSoLuong.Location = new Point(66, 462);
+            labelSoLuong.Name = "labelSoLuong";
+            labelSoLuong.Size = new Size(230, 30);
+            labelSoLuong.TabIndex = 11;
+            labelSoLuong.Text = "Số lượng người chơi:";
+            // 
+            // txtMaPin
+            // 
+            txtMaPin.Location = new Point(165, 402);
+            txtMaPin.Name = "txtMaPin";
+            txtMaPin.Size = new Size(264, 31);
+            txtMaPin.TabIndex = 10;
+            // 
+            // labelMaPin
+            // 
+            labelMaPin.AutoSize = true;
+            labelMaPin.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            labelMaPin.ForeColor = Color.FromArgb(64, 56, 79);
+            labelMaPin.Location = new Point(69, 403);
+            labelMaPin.Name = "labelMaPin";
+            labelMaPin.Size = new Size(90, 30);
+            labelMaPin.TabIndex = 9;
+            labelMaPin.Text = "Mã PIN";
             // 
             // lblTitle
             // 
@@ -57,6 +102,7 @@ namespace QUIZLIVE.client.Forms
             lblTitle.TabIndex = 1;
             lblTitle.Text = "TẠO BỘ CÂU HỎI";
             lblTitle.TextAlign = ContentAlignment.MiddleCenter;
+            lblTitle.Click += lblTitle_Click;
             // 
             // lblName
             // 
@@ -73,12 +119,13 @@ namespace QUIZLIVE.client.Forms
             // 
             txtTitle.BorderStyle = BorderStyle.FixedSingle;
             txtTitle.Font = new Font("Segoe UI", 12F);
-            txtTitle.Location = new Point(69, 168);
-            txtTitle.Margin = new Padding(4, 4, 4, 4);
+            txtTitle.Location = new Point(69, 154);
+            txtTitle.Margin = new Padding(4);
             txtTitle.MaxLength = 100;
             txtTitle.Name = "txtTitle";
             txtTitle.Size = new Size(624, 39);
             txtTitle.TabIndex = 4;
+            txtTitle.TextChanged += txtTitle_TextChanged;
             // 
             // lblDescription
             // 
@@ -95,31 +142,32 @@ namespace QUIZLIVE.client.Forms
             // 
             txtDescription.BorderStyle = BorderStyle.FixedSingle;
             txtDescription.Font = new Font("Segoe UI", 11F);
-            txtDescription.Location = new Point(69, 249);
-            txtDescription.Margin = new Padding(4, 4, 4, 4);
+            txtDescription.Location = new Point(67, 249);
+            txtDescription.Margin = new Padding(4);
             txtDescription.MaxLength = 500;
             txtDescription.Multiline = true;
             txtDescription.Name = "txtDescription";
             txtDescription.ScrollBars = ScrollBars.Vertical;
             txtDescription.Size = new Size(624, 137);
             txtDescription.TabIndex = 6;
+            txtDescription.TextChanged += txtDescription_TextChanged;
             // 
-            // btnSave
+            // btnNext
             // 
-            btnSave.BackColor = Color.Navy;
-            btnSave.Cursor = Cursors.Hand;
-            btnSave.FlatAppearance.BorderSize = 0;
-            btnSave.FlatStyle = FlatStyle.Flat;
-            btnSave.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            btnSave.ForeColor = Color.White;
-            btnSave.Location = new Point(69, 394);
-            btnSave.Margin = new Padding(4, 4, 4, 4);
-            btnSave.Name = "btnSave";
-            btnSave.Size = new Size(625, 62);
-            btnSave.TabIndex = 7;
-            btnSave.Text = "LƯU BỘ CÂU HỎI";
-            btnSave.UseVisualStyleBackColor = false;
-            btnSave.Click += btnSave_Click;
+            btnNext.BackColor = Color.Navy;
+            btnNext.Cursor = Cursors.Hand;
+            btnNext.FlatAppearance.BorderSize = 0;
+            btnNext.FlatStyle = FlatStyle.Flat;
+            btnNext.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            btnNext.ForeColor = Color.White;
+            btnNext.Location = new Point(66, 560);
+            btnNext.Margin = new Padding(4);
+            btnNext.Name = "btnNext";
+            btnNext.Size = new Size(625, 62);
+            btnNext.TabIndex = 7;
+            btnNext.Text = "NEXT";
+            btnNext.UseVisualStyleBackColor = false;
+            btnNext.Click += btnNext_Click;
             // 
             // btnBack
             // 
@@ -129,13 +177,14 @@ namespace QUIZLIVE.client.Forms
             btnBack.FlatStyle = FlatStyle.Flat;
             btnBack.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnBack.ForeColor = Color.FromArgb(73, 56, 108);
-            btnBack.Location = new Point(69, 464);
-            btnBack.Margin = new Padding(4, 4, 4, 4);
+            btnBack.Location = new Point(66, 645);
+            btnBack.Margin = new Padding(4);
             btnBack.Name = "btnBack";
             btnBack.Size = new Size(625, 52);
             btnBack.TabIndex = 8;
             btnBack.Text = "QUAY LẠI";
             btnBack.UseVisualStyleBackColor = false;
+            btnBack.Click += btnBack_Click;
             // 
             // lblLogo
             // 
@@ -143,7 +192,7 @@ namespace QUIZLIVE.client.Forms
             lblLogo.BackColor = Color.Navy;
             lblLogo.Font = new Font("Verdana", 22.2F, FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Point, 0);
             lblLogo.ForeColor = Color.White;
-            lblLogo.Location = new Point(460, 88);
+            lblLogo.Location = new Point(460, 18);
             lblLogo.Margin = new Padding(4, 0, 4, 0);
             lblLogo.Name = "lblLogo";
             lblLogo.Size = new Size(650, 75);
@@ -162,7 +211,7 @@ namespace QUIZLIVE.client.Forms
             Controls.Add(lblLogo);
             Controls.Add(pnlCard);
             FormBorderStyle = FormBorderStyle.None;
-            Margin = new Padding(4, 4, 4, 4);
+            Margin = new Padding(4);
             Name = "FrmQuizSetEditor";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "QuizLive - Tao bo cau hoi";
@@ -179,7 +228,11 @@ namespace QUIZLIVE.client.Forms
         private TextBox txtTitle = null!;
         private Label lblDescription = null!;
         private TextBox txtDescription = null!;
-        private Button btnSave = null!;
+        private Button btnNext = null!;
         private Button btnBack = null!;
+        private Label labelMaPin;
+        private TextBox txtSoLuong;
+        private Label labelSoLuong;
+        private TextBox txtMaPin;
     }
 }

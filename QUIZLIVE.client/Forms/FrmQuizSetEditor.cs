@@ -5,6 +5,8 @@ using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using QUIZLIVE.shared;
+using QUIZLIVE.shared.BoCauHoi;
 
 namespace QUIZLIVE.client.Forms
 {
@@ -20,7 +22,41 @@ namespace QUIZLIVE.client.Forms
 
         }
 
-        private void btnSave_Click(object sender, EventArgs e)
+
+        private void txtDescription_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void txtTitle_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void pnlCard_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void btnNext_Click(object sender, EventArgs e)
+        {
+            var quiz = new BoCauHoiQuiz
+            {
+                RoomName = txtTitle.Text.Trim(),
+                MaPin = txtMaPin.Text.Trim(),
+                MoTa = txtDescription.Text.Trim()
+            };
+
+            
+
+        }
+
+        private void lblTitle_Click(object sender, EventArgs e)
         {
 
         }

@@ -10,9 +10,13 @@ namespace QUIZLIVE.shared.BoCauHoi
 
         public string RoomName { get; set; } // Tên phòng 
         public string MaPin { get; set; }
-        
-        public int MaxPlayer { get; set; }
 
+        public string MoTa { get; set; }
+
+        public int MaxPlayer { get; set; } = 10;
+
+        public string state { get; set;  }
+        public List<ChiTietCauHoi> listCauHoi { get; set; } = new List<ChiTietCauHoi>();
 
     }
 
