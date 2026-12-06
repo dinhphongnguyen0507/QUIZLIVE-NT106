@@ -16,6 +16,7 @@ namespace QUIZLIVE.client.Forms
         {
             InitializeComponent();
         }
+        public event Action<BoCauHoiQuiz> OnQuizCreated;
 
         private void lblLogo_Click(object sender, EventArgs e)
         {
@@ -45,18 +46,43 @@ namespace QUIZLIVE.client.Forms
 
         private void btnNext_Click(object sender, EventArgs e)
         {
+            int number = Convert.ToInt32(txtSoLuong.Text);
             var quiz = new BoCauHoiQuiz
             {
                 RoomName = txtTitle.Text.Trim(),
                 MaPin = txtMaPin.Text.Trim(),
-                MoTa = txtDescription.Text.Trim()
+                MoTa = txtDescription.Text.Trim(),
+                MaxPlayer = number
+
             };
 
-            
+            FrmTaoCauHoi form = new FrmTaoCauHoi(quiz);
+            this.Hide();
+
+            if (form.ShowDialog() == DialogResult.OK)
+            {
+                OnQuizCreated?.Invoke(form.QuizFinish);
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            }
+            else
+            {
+                this.Show();
+            }
 
         }
 
         private void lblTitle_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void FrmQuizSetEditor_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void txtSoLuong_TextChanged(object sender, EventArgs e)
         {
 
         }

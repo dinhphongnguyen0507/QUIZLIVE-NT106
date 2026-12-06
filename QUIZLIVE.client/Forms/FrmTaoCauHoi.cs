@@ -14,6 +14,8 @@ namespace QUIZLIVE.client.Forms
     {
         private BoCauHoiQuiz _currentQuiz;
 
+        public BoCauHoiQuiz QuizFinish => _currentQuiz;
+
         public FrmTaoCauHoi()
         {
             InitializeComponent();

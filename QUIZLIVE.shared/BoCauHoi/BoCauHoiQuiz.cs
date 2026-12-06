@@ -13,9 +13,15 @@ namespace QUIZLIVE.shared.BoCauHoi
 
         public string MoTa { get; set; }
 
-        public int MaxPlayer { get; set; } = 10;
+        public int MaxPlayer { get; set; }
+
+        public int CurrentPlayer { get; set; } = 0;
 
         public string state { get; set;  }
+
+        public string SoNguoi => $"{CurrentPlayer}/{MaxPlayer}";
+
+        public string trangthaiState => CurrentPlayer > MaxPlayer ? " --- Đã đầy --- " : "● Trống ";
         public List<ChiTietCauHoi> listCauHoi { get; set; } = new List<ChiTietCauHoi>();
 
     }

@@ -43,6 +43,8 @@
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges12 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges13 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges14 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
+            Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges15 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
+            Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges16 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             guna2CustomGradientPanel1 = new Guna.UI2.WinForms.Guna2CustomGradientPanel();
             panelContent = new Panel();
             guna2PictureBox1 = new Guna.UI2.WinForms.Guna2PictureBox();
@@ -52,6 +54,7 @@
             RankingBtn = new Guna.UI2.WinForms.Guna2Button();
             DangXuatBtn = new Guna.UI2.WinForms.Guna2Button();
             panel1 = new Panel();
+            BtnDanhSach = new Guna.UI2.WinForms.Guna2Button();
             guna2CustomGradientPanel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)guna2PictureBox1).BeginInit();
             panel1.SuspendLayout();
@@ -69,7 +72,7 @@
             guna2CustomGradientPanel1.Location = new Point(0, 0);
             guna2CustomGradientPanel1.Name = "guna2CustomGradientPanel1";
             guna2CustomGradientPanel1.ShadowDecoration.CustomizableEdges = customizableEdges4;
-            guna2CustomGradientPanel1.Size = new Size(1060, 677);
+            guna2CustomGradientPanel1.Size = new Size(1098, 750);
             guna2CustomGradientPanel1.TabIndex = 11;
             guna2CustomGradientPanel1.Paint += guna2CustomGradientPanel1_Paint;
             // 
@@ -79,8 +82,9 @@
             panelContent.Dock = DockStyle.Fill;
             panelContent.Location = new Point(0, 165);
             panelContent.Name = "panelContent";
-            panelContent.Size = new Size(1060, 512);
+            panelContent.Size = new Size(1098, 585);
             panelContent.TabIndex = 2;
+            panelContent.Paint += panelContent_Paint;
             // 
             // guna2PictureBox1
             // 
@@ -93,7 +97,7 @@
             guna2PictureBox1.Location = new Point(0, 0);
             guna2PictureBox1.Name = "guna2PictureBox1";
             guna2PictureBox1.ShadowDecoration.CustomizableEdges = customizableEdges2;
-            guna2PictureBox1.Size = new Size(1060, 165);
+            guna2PictureBox1.Size = new Size(1098, 165);
             guna2PictureBox1.TabIndex = 1;
             guna2PictureBox1.TabStop = false;
             // 
@@ -124,13 +128,13 @@
             TaoPhongBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             TaoPhongBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
             TaoPhongBtn.ImageAlign = HorizontalAlignment.Left;
-            TaoPhongBtn.Location = new Point(29, 179);
+            TaoPhongBtn.Location = new Point(29, 86);
             TaoPhongBtn.Name = "TaoPhongBtn";
             TaoPhongBtn.ShadowDecoration.CustomizableEdges = customizableEdges8;
             TaoPhongBtn.Size = new Size(157, 42);
             TaoPhongBtn.TabIndex = 5;
             TaoPhongBtn.Text = "Tạo Phòng";
-            TaoPhongBtn.Click += guna2Button1_Click;
+            TaoPhongBtn.Click += TaoPhongBtn_Click;
             // 
             // QuanLyPlayerBtn
             // 
@@ -148,7 +152,7 @@
             QuanLyPlayerBtn.ForeColor = Color.FromArgb(40, 40, 40);
             QuanLyPlayerBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             QuanLyPlayerBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            QuanLyPlayerBtn.Location = new Point(29, 274);
+            QuanLyPlayerBtn.Location = new Point(29, 266);
             QuanLyPlayerBtn.Name = "QuanLyPlayerBtn";
             QuanLyPlayerBtn.ShadowDecoration.CustomizableEdges = customizableEdges10;
             QuanLyPlayerBtn.Size = new Size(186, 47);
@@ -172,12 +176,13 @@
             RankingBtn.ForeColor = Color.FromArgb(40, 40, 40);
             RankingBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             RankingBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            RankingBtn.Location = new Point(29, 371);
+            RankingBtn.Location = new Point(29, 364);
             RankingBtn.Name = "RankingBtn";
             RankingBtn.ShadowDecoration.CustomizableEdges = customizableEdges12;
             RankingBtn.Size = new Size(186, 51);
             RankingBtn.TabIndex = 9;
             RankingBtn.Text = "Lịch sử // Xếp hạng";
+            RankingBtn.Click += RankingBtn_Click;
             // 
             // DangXuatBtn
             // 
@@ -196,7 +201,7 @@
             DangXuatBtn.ForeColor = Color.FromArgb(40, 40, 40);
             DangXuatBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             DangXuatBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            DangXuatBtn.Location = new Point(29, 477);
+            DangXuatBtn.Location = new Point(29, 467);
             DangXuatBtn.Name = "DangXuatBtn";
             DangXuatBtn.ShadowDecoration.CustomizableEdges = customizableEdges14;
             DangXuatBtn.Size = new Size(157, 40);
@@ -206,6 +211,7 @@
             // panel1
             // 
             panel1.BackgroundImage = (Image)resources.GetObject("panel1.BackgroundImage");
+            panel1.Controls.Add(BtnDanhSach);
             panel1.Controls.Add(DangXuatBtn);
             panel1.Controls.Add(RankingBtn);
             panel1.Controls.Add(QuanLyPlayerBtn);
@@ -215,15 +221,40 @@
             panel1.Location = new Point(0, 0);
             panel1.Margin = new Padding(0, 1, 1, 0);
             panel1.Name = "panel1";
-            panel1.Size = new Size(229, 677);
+            panel1.Size = new Size(229, 750);
             panel1.TabIndex = 12;
             panel1.Paint += panel1_Paint;
+            // 
+            // BtnDanhSach
+            // 
+            BtnDanhSach.BackColor = Color.Bisque;
+            BtnDanhSach.BorderRadius = 8;
+            BtnDanhSach.BorderStyle = System.Drawing.Drawing2D.DashStyle.Dash;
+            BtnDanhSach.CheckedState.FillColor = Color.Transparent;
+            BtnDanhSach.CustomizableEdges = customizableEdges15;
+            BtnDanhSach.DisabledState.BorderColor = Color.DarkGray;
+            BtnDanhSach.DisabledState.CustomBorderColor = Color.DarkGray;
+            BtnDanhSach.DisabledState.FillColor = Color.FromArgb(169, 169, 169);
+            BtnDanhSach.DisabledState.ForeColor = Color.FromArgb(141, 141, 141);
+            BtnDanhSach.FillColor = Color.Transparent;
+            BtnDanhSach.Font = new Font("Segoe UI", 9F);
+            BtnDanhSach.ForeColor = Color.FromArgb(40, 40, 40);
+            BtnDanhSach.HoverState.FillColor = Color.FromArgb(225, 215, 245);
+            BtnDanhSach.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
+            BtnDanhSach.ImageAlign = HorizontalAlignment.Left;
+            BtnDanhSach.Location = new Point(29, 171);
+            BtnDanhSach.Name = "BtnDanhSach";
+            BtnDanhSach.ShadowDecoration.CustomizableEdges = customizableEdges16;
+            BtnDanhSach.Size = new Size(157, 42);
+            BtnDanhSach.TabIndex = 11;
+            BtnDanhSach.Text = "Quản lý phòng";
+            BtnDanhSach.Click += BtnDanhSach_Click;
             // 
             // Host
             // 
             AutoScaleMode = AutoScaleMode.None;
             BackColor = SystemColors.ControlLight;
-            ClientSize = new Size(1060, 677);
+            ClientSize = new Size(1098, 750);
             Controls.Add(panel1);
             Controls.Add(guna2CustomGradientPanel1);
             Name = "Host";
@@ -247,5 +278,6 @@
         private Guna.UI2.WinForms.Guna2Button DangXuatBtn;
         private Panel panel1;
         private Panel panelContent;
+        private Guna.UI2.WinForms.Guna2Button BtnDanhSach;
     }
 }

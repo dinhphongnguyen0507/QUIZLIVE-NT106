@@ -61,6 +61,7 @@ namespace QUIZLIVE.client.Forms
             txtSoLuong.Name = "txtSoLuong";
             txtSoLuong.Size = new Size(161, 31);
             txtSoLuong.TabIndex = 12;
+            txtSoLuong.TextChanged += txtSoLuong_TextChanged;
             // 
             // labelSoLuong
             // 
@@ -216,6 +217,7 @@ namespace QUIZLIVE.client.Forms
             StartPosition = FormStartPosition.CenterScreen;
             Text = "QuizLive - Tao bo cau hoi";
             WindowState = FormWindowState.Maximized;
+            Load += FrmQuizSetEditor_Load;
             pnlCard.ResumeLayout(false);
             pnlCard.PerformLayout();
             ResumeLayout(false);
