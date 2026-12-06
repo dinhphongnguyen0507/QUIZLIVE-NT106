@@ -59,5 +59,10 @@ namespace QUIZLIVE.client.Forms
         {
 
         }
+
+        private void QuanLyPlayerBtn_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

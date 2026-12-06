@@ -44,6 +44,7 @@
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges13 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             Guna.UI2.WinForms.Suite.CustomizableEdges customizableEdges14 = new Guna.UI2.WinForms.Suite.CustomizableEdges();
             guna2CustomGradientPanel1 = new Guna.UI2.WinForms.Guna2CustomGradientPanel();
+            panelContent = new Panel();
             guna2PictureBox1 = new Guna.UI2.WinForms.Guna2PictureBox();
             guna2Panel1 = new Guna.UI2.WinForms.Guna2Panel();
             TaoPhongBtn = new Guna.UI2.WinForms.Guna2Button();
@@ -60,6 +61,7 @@
             // 
             guna2CustomGradientPanel1.BackColor = SystemColors.ActiveBorder;
             guna2CustomGradientPanel1.BorderThickness = 5;
+            guna2CustomGradientPanel1.Controls.Add(panelContent);
             guna2CustomGradientPanel1.Controls.Add(guna2PictureBox1);
             guna2CustomGradientPanel1.CustomizableEdges = customizableEdges3;
             guna2CustomGradientPanel1.Dock = DockStyle.Fill;
@@ -71,15 +73,24 @@
             guna2CustomGradientPanel1.TabIndex = 11;
             guna2CustomGradientPanel1.Paint += guna2CustomGradientPanel1_Paint;
             // 
+            // panelContent
+            // 
+            panelContent.BackColor = SystemColors.ButtonFace;
+            panelContent.Dock = DockStyle.Fill;
+            panelContent.Location = new Point(0, 165);
+            panelContent.Name = "panelContent";
+            panelContent.Size = new Size(1060, 512);
+            panelContent.TabIndex = 2;
+            // 
             // guna2PictureBox1
             // 
-            guna2PictureBox1.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             guna2PictureBox1.BackgroundImage = (Image)resources.GetObject("guna2PictureBox1.BackgroundImage");
             guna2PictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
             guna2PictureBox1.CustomizableEdges = customizableEdges1;
+            guna2PictureBox1.Dock = DockStyle.Top;
             guna2PictureBox1.Image = (Image)resources.GetObject("guna2PictureBox1.Image");
             guna2PictureBox1.ImageRotate = 0F;
-            guna2PictureBox1.Location = new Point(-12, 3);
+            guna2PictureBox1.Location = new Point(0, 0);
             guna2PictureBox1.Name = "guna2PictureBox1";
             guna2PictureBox1.ShadowDecoration.CustomizableEdges = customizableEdges2;
             guna2PictureBox1.Size = new Size(1060, 165);
@@ -113,7 +124,7 @@
             TaoPhongBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             TaoPhongBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
             TaoPhongBtn.ImageAlign = HorizontalAlignment.Left;
-            TaoPhongBtn.Location = new Point(26, 123);
+            TaoPhongBtn.Location = new Point(29, 179);
             TaoPhongBtn.Name = "TaoPhongBtn";
             TaoPhongBtn.ShadowDecoration.CustomizableEdges = customizableEdges8;
             TaoPhongBtn.Size = new Size(157, 42);
@@ -137,12 +148,13 @@
             QuanLyPlayerBtn.ForeColor = Color.FromArgb(40, 40, 40);
             QuanLyPlayerBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             QuanLyPlayerBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            QuanLyPlayerBtn.Location = new Point(26, 218);
+            QuanLyPlayerBtn.Location = new Point(29, 274);
             QuanLyPlayerBtn.Name = "QuanLyPlayerBtn";
             QuanLyPlayerBtn.ShadowDecoration.CustomizableEdges = customizableEdges10;
             QuanLyPlayerBtn.Size = new Size(186, 47);
             QuanLyPlayerBtn.TabIndex = 8;
             QuanLyPlayerBtn.Text = "Quản lý người chơi";
+            QuanLyPlayerBtn.Click += QuanLyPlayerBtn_Click;
             // 
             // RankingBtn
             // 
@@ -160,7 +172,7 @@
             RankingBtn.ForeColor = Color.FromArgb(40, 40, 40);
             RankingBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             RankingBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            RankingBtn.Location = new Point(26, 315);
+            RankingBtn.Location = new Point(29, 371);
             RankingBtn.Name = "RankingBtn";
             RankingBtn.ShadowDecoration.CustomizableEdges = customizableEdges12;
             RankingBtn.Size = new Size(186, 51);
@@ -184,7 +196,7 @@
             DangXuatBtn.ForeColor = Color.FromArgb(40, 40, 40);
             DangXuatBtn.HoverState.FillColor = Color.FromArgb(225, 215, 245);
             DangXuatBtn.HoverState.ForeColor = Color.FromArgb(70, 23, 143);
-            DangXuatBtn.Location = new Point(26, 421);
+            DangXuatBtn.Location = new Point(29, 477);
             DangXuatBtn.Name = "DangXuatBtn";
             DangXuatBtn.ShadowDecoration.CustomizableEdges = customizableEdges14;
             DangXuatBtn.Size = new Size(157, 40);
@@ -234,5 +246,6 @@
         private Guna.UI2.WinForms.Guna2Button RankingBtn;
         private Guna.UI2.WinForms.Guna2Button DangXuatBtn;
         private Panel panel1;
+        private Panel panelContent;
     }
 }
