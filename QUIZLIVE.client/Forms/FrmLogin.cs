@@ -12,7 +12,7 @@ namespace QUIZLIVE.client.Forms
     public partial class FrmLogin : Form
     {
         private readonly ClientNetworkService _networkService;
-
+        public AuthResponse? ThongTinHost { get; private set; }
         public FrmLogin(ClientNetworkService networkService)
         {
             InitializeComponent();
@@ -89,6 +89,7 @@ namespace QUIZLIVE.client.Forms
 
                 if (result.Success)
                 {
+                    ThongTinHost = result;
                     MessageBox.Show(
                         result.Message,
                         "Đăng nhập thành công",

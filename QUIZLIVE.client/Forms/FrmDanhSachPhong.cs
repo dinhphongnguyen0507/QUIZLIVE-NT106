@@ -67,6 +67,8 @@ namespace QUIZLIVE.client.Forms
                 DataPropertyName = "trangthaiState"
             });
 
+            OptionManage();
+
         }
         private void LoadData()
         {
@@ -74,9 +76,31 @@ namespace QUIZLIVE.client.Forms
             dgvDanhSachPhong.DataSource = _danhSachPhong;
         }
 
+        private void OptionManage()
+        {
+            var btnManage = new DataGridViewButtonColumn
+            {
+                Name = "ColumnManage",
+                HeaderText = "Thao tác",
+                Text = "Manage",
+                UseColumnTextForButtonValue = true,
+                Width = 90
+            };
+            dgvDanhSachPhong.Columns.Add(btnManage);
+        }
+
         private void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-
+            if (e.RowIndex < 0 || dgvDanhSachPhong.Columns[e.ColumnIndex].Name != "ColumnManage") return;
+            var selectedRow = dgvDanhSachPhong.Rows[e.RowIndex].DataBoundItem as BoCauHoiQuiz;
+            if (selectedRow == null) return;
+            using ( FrmTaoCauHoi formManage = new FrmTaoCauHoi(selectedRow) )
+            {
+                if (formManage.ShowDialog() == DialogResult.OK)
+                {
+                    dgvDanhSachPhong.Refresh();
+                }
+            }
         }
     }
 }

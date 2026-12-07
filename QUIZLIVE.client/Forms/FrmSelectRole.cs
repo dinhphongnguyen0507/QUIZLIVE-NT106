@@ -2,6 +2,7 @@
 using System;
 using System.Net;
 using System.Windows.Forms;
+using QUIZLIVE.shared.Auth;
 using QUIZLIVE.client.Services;
 
 namespace QUIZLIVE.client.Forms
@@ -58,7 +59,23 @@ namespace QUIZLIVE.client.Forms
 
                 try
                 {
-                    frmLogin.ShowDialog(this);
+                    if (frmLogin.ShowDialog(this) == DialogResult.OK)
+                    {
+                        AuthResponse? thongTinHost = frmLogin.ThongTinHost;
+
+                        if (thongTinHost == null || thongTinHost.HostId == null)
+                        {
+                            MessageBox.Show("Không nhận được thông tin tài khoản Host!");
+                            return;
+                        }
+
+                        using Host formHost = new Host(
+                            networkService,
+                            thongTinHost
+                        );
+
+                        formHost.ShowDialog(this);
+                    }
                 }
                 finally
                 {
@@ -78,6 +95,11 @@ namespace QUIZLIVE.client.Forms
             {
                 btnHost.Enabled = true;
             }
+        }
+
+        private void FrmSelectRole_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }

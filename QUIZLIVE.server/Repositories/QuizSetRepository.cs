@@ -2,7 +2,8 @@
 using Microsoft.Data.SqlClient;
 using System.Data;
 using QUIZLIVE.server.Database;
-
+using QUIZLIVE.shared.Messages;
+using System.Collections.Generic;
 namespace QUIZLIVE.server.Repositories
 {
     public class QuizSetRepository
@@ -61,6 +62,64 @@ namespace QUIZLIVE.server.Repositories
             );
 
             return quizSetId;
+        }
+        public List<QuizSetSummary> GetQuizSetsByHost(int hostId)
+        {
+            string sql = @"
+        SELECT
+    QuizSetId,
+    Title,
+    Description,
+    CreateAT AS CreatedAt
+FROM dbo.QuizSets
+        WHERE HostId = @HostId
+        ORDER BY CreatedAt DESC;
+    ";
+
+            List<QuizSetSummary> danhSach = new();
+
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
+
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
+
+            command.Parameters.Add(
+                "@HostId",
+                SqlDbType.Int
+            ).Value = hostId;
+
+            connection.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                danhSach.Add(new QuizSetSummary
+                {
+                    QuizSetId = reader.GetInt32(
+                        reader.GetOrdinal("QuizSetId")
+                    ),
+
+                    Title = reader.GetString(
+                        reader.GetOrdinal("Title")
+                    ),
+
+                    Description = reader.IsDBNull(
+                        reader.GetOrdinal("Description")
+                    )
+                        ? null
+                        : reader.GetString(
+                            reader.GetOrdinal("Description")
+                        ),
+
+                    CreatedAt = reader.GetDateTime(
+                        reader.GetOrdinal("CreatedAt")
+                    )
+                });
+            }
+
+            return danhSach;
         }
     }
 }

@@ -9,6 +9,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
+using QUIZLIVE.server.Repositories;
 
 namespace QUIZLIVE.server
 {
@@ -18,6 +19,7 @@ namespace QUIZLIVE.server
         private bool isClosing = false;
 
         private readonly AuthService authService = new AuthService();
+        private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
 
         public Frmserver()
         {
@@ -65,8 +67,8 @@ namespace QUIZLIVE.server
 
         private async Task HandleClientAsync(TcpClient client)
         {
-            string address =
-                client.Client.RemoteEndPoint?.ToString() ?? "Unknown";
+            string address = client.Client.RemoteEndPoint?.ToString() ?? "Unknown";
+            int? hostIdDangNhap = null;
 
             try
             {
@@ -96,8 +98,8 @@ namespace QUIZLIVE.server
 
                             WriteLog("Nhan yeu cau: " + request.Type);
 
-                            NetworkMessage response =
-                                ProcessRequest(request);
+                            NetworkMessage response = ProcessRequest(request, ref hostIdDangNhap);
+
 
                             string json =
                                 ProtocolJson.Serialize(response);
@@ -122,15 +124,123 @@ namespace QUIZLIVE.server
             }
         }
 
-        private NetworkMessage ProcessRequest(NetworkMessage request)
+        private NetworkMessage ProcessRequest(NetworkMessage request,ref int? hostIdDangNhap)
         {
-            AuthResponse result;
-            string responseType;
+            object result;
+            string responseType = "ERROR";
 
             try
             {
                 switch (request.Type)
                 {
+                    case MessageTypes.GetMyQuizSetsRequest:
+                        {
+                            
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                responseType = MessageTypes.Error;
+
+                                result = new AuthResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+
+                            
+                            List<QuizSetSummary> danhSach =
+                                quizSetRepository.GetQuizSetsByHost(
+                                    hostIdDangNhap.Value
+                                );
+
+                            responseType = MessageTypes.GetMyQuizSetsResponse;
+
+                            result = danhSach;
+
+                            WriteLog(
+                                $"HostId = {hostIdDangNhap.Value} " +
+                                $"da tai {danhSach.Count} bo cau hoi."
+                            );
+
+                            break;
+                        }
+                    case MessageTypes.CreateQuizSetRequest:
+                        {
+                            responseType = MessageTypes.CreateQuizSetResponse;
+
+                            
+                            CreateQuizSetRequest? data =
+                                ProtocolJson.ReadData<CreateQuizSetRequest>(
+                                    request.Data
+                                );
+
+                            
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+
+                           
+                            if (data == null ||
+                                string.IsNullOrWhiteSpace(data.Title))
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Ten bo cau hoi khong duoc de trong."
+                                };
+
+                                break;
+                            }
+
+                            string tenBoCauHoi = data.Title.Trim();
+
+                            string? moTa = string.IsNullOrWhiteSpace(data.Description)
+                                ? null
+                                : data.Description.Trim();
+
+                            if (tenBoCauHoi.Length > 100 ||
+                                (moTa != null && moTa.Length > 500))
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Thong tin vuot qua do dai cho phep."
+                                };
+
+                                break;
+                            }
+
+                            
+                            int quizSetId = quizSetRepository.CreateQuizSet(
+                                hostIdDangNhap.Value,
+                                tenBoCauHoi,
+                                moTa
+                            );
+
+                            
+                            result = new CreateQuizSetResponse
+                            {
+                                Success = true,
+                                Message = "Tao bo cau hoi thanh cong.",
+                                QuizSetId = quizSetId
+                            };
+
+                            WriteLog(
+                                $"Tao bo cau hoi thanh cong. " +
+                                $"HostId = {hostIdDangNhap}, QuizSetId = {quizSetId}"
+                            );
+
+                            break;
+                        }
                     case "REGISTER_REQUEST":
                         {
                             RegisterRequest? data =
@@ -158,15 +268,33 @@ namespace QUIZLIVE.server
                                     request.Data
                                 );
 
+                            
+                            hostIdDangNhap = null;
+
+                           
                             responseType = "LOGIN_RESPONSE";
 
-                            result = data == null
+                            
+                            AuthResponse authResult = data == null
                                 ? new AuthResponse
                                 {
                                     Success = false,
                                     Message = "Du lieu dang nhap khong hop le."
                                 }
                                 : authService.Login(data);
+
+                            
+                            result = authResult;
+
+                            
+                            if (authResult.Success && authResult.HostId.HasValue)
+                            {
+                                hostIdDangNhap = authResult.HostId.Value;
+
+                                WriteLog(
+                                    $"Host dang nhap thanh cong. HostId = {hostIdDangNhap}"
+                                );
+                            }
 
                             break;
                         }
@@ -189,15 +317,45 @@ namespace QUIZLIVE.server
             {
                 WriteLog("Loi nghiep vu: " + ex.Message);
 
-                responseType = request.Type == "REGISTER_REQUEST"
-                    ? "REGISTER_RESPONSE"
-                    : "LOGIN_RESPONSE";
-
-                result = new AuthResponse
+                if (request.Type == MessageTypes.CreateQuizSetRequest)
                 {
-                    Success = false,
-                    Message = "Server khong the xu ly yeu cau."
-                };
+                    responseType = MessageTypes.CreateQuizSetResponse;
+
+                    result = new CreateQuizSetResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the tao bo cau hoi."
+                    };
+                }
+                else if (request.Type == MessageTypes.GetMyQuizSetsRequest)
+                {
+                    responseType = MessageTypes.Error;
+
+                    result = new AuthResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the lay danh sach bo cau hoi."
+                    };
+                }
+                else
+                {
+                    responseType = request.Type switch
+                    {
+                        MessageTypes.RegisterRequest =>
+                            MessageTypes.RegisterResponse,
+
+                        MessageTypes.LoginRequest =>
+                            MessageTypes.LoginResponse,
+
+                        _ => MessageTypes.Error
+                    };
+
+                    result = new AuthResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the xu ly yeu cau."
+                    };
+                }
             }
 
             return new NetworkMessage

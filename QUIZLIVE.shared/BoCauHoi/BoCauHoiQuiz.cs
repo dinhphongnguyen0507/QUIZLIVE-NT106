@@ -6,6 +6,8 @@ namespace QUIZLIVE.shared.BoCauHoi
 {
     public class BoCauHoiQuiz
     {
+        public List<ChiTietCauHoi> listCauHoi { get; set; }
+    = new List<ChiTietCauHoi>();
         public int QuizId { get; set; }
 
         public string RoomName { get; set; } // Tên phòng 
@@ -19,10 +21,17 @@ namespace QUIZLIVE.shared.BoCauHoi
 
         public string state { get; set;  }
 
-        public string SoNguoi => $"{CurrentPlayer}/{MaxPlayer}";
+        public string SoNguoi =>
+    MaxPlayer > 0
+        ? $"{CurrentPlayer}/{MaxPlayer}"
+        : "—";
 
-        public string trangthaiState => CurrentPlayer > MaxPlayer ? " --- Đã đầy --- " : "● Trống ";
-        public List<ChiTietCauHoi> listCauHoi { get; set; } = new List<ChiTietCauHoi>();
+        public string trangthaiState =>
+            string.IsNullOrWhiteSpace(MaPin)
+                ? "Đã lưu"
+                : (MaxPlayer > 0 && CurrentPlayer >= MaxPlayer
+                    ? "Đã đầy"
+                    : "● Trống");
 
     }
 
