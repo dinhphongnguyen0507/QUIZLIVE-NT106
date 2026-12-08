@@ -25,3 +25,21 @@ CREATE TABLE Hosts
         DEFAULT SYSDATETIME()
 );
 GO
+CREATE TABLE dbo.QuizSets
+(
+    QuizSetId INT IDENTITY(1,1) PRIMARY KEY,
+
+    HostId INT NOT NULL,
+
+    Title NVARCHAR(100) NOT NULL,
+
+    Description NVARCHAR(500) NULL,
+
+    CreatedAt DATETIME2 NOT NULL
+        DEFAULT SYSDATETIME(),
+
+    CONSTRAINT FK_QuizSets_Hosts
+        FOREIGN KEY (HostId)
+        REFERENCES dbo.Hosts(HostId)
+);
+GO
