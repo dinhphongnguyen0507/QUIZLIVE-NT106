@@ -35,9 +35,10 @@
             // 
             // btnStartServer
             // 
-            btnStartServer.Location = new Point(12, 38);
+            btnStartServer.Location = new Point(15, 48);
+            btnStartServer.Margin = new Padding(4, 4, 4, 4);
             btnStartServer.Name = "btnStartServer";
-            btnStartServer.Size = new Size(155, 60);
+            btnStartServer.Size = new Size(194, 75);
             btnStartServer.TabIndex = 0;
             btnStartServer.Text = "Khởi động server";
             btnStartServer.UseVisualStyleBackColor = true;
@@ -45,19 +46,21 @@
             // 
             // txtlog
             // 
-            txtlog.Location = new Point(12, 119);
+            txtlog.Location = new Point(15, 149);
+            txtlog.Margin = new Padding(4, 4, 4, 4);
             txtlog.Multiline = true;
             txtlog.Name = "txtlog";
             txtlog.ReadOnly = true;
             txtlog.ScrollBars = ScrollBars.Vertical;
-            txtlog.Size = new Size(664, 197);
+            txtlog.Size = new Size(829, 245);
             txtlog.TabIndex = 1;
             // 
             // btnTestDatabase
             // 
-            btnTestDatabase.Location = new Point(12, 337);
+            btnTestDatabase.Location = new Point(15, 421);
+            btnTestDatabase.Margin = new Padding(4, 4, 4, 4);
             btnTestDatabase.Name = "btnTestDatabase";
-            btnTestDatabase.Size = new Size(113, 50);
+            btnTestDatabase.Size = new Size(141, 62);
             btnTestDatabase.TabIndex = 2;
             btnTestDatabase.Text = "Kiểm tra SQL";
             btnTestDatabase.UseVisualStyleBackColor = true;
@@ -65,14 +68,16 @@
             // 
             // Frmserver
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
+            AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1000, 562);
             Controls.Add(btnTestDatabase);
             Controls.Add(txtlog);
             Controls.Add(btnStartServer);
+            Margin = new Padding(4, 4, 4, 4);
             Name = "Frmserver";
             Text = "QuizLive Server";
+            Load += Frmserver_Load;
             ResumeLayout(false);
             PerformLayout();
         }

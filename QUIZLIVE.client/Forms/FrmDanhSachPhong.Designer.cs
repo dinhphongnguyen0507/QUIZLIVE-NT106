@@ -41,7 +41,7 @@
             dgvDanhSachPhong.RowHeadersWidth = 62;
             dgvDanhSachPhong.Size = new Size(800, 450);
             dgvDanhSachPhong.TabIndex = 0;
-            dgvDanhSachPhong.CellContentClick += dgvDanhSachPhong_CellContentClick;
+            dgvDanhSachPhong.CellContentClick += this.dgvDanhSachPhong_CellContentClick;
             // 
             // FrmDanhSachPhong
             // 

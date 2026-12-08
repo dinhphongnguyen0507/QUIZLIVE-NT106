@@ -153,7 +153,7 @@ namespace QUIZLIVE.client.Forms
                 this.Hide();
 
                 
-                using (FrmTaoCauHoi formTaoCauHoi = new FrmTaoCauHoi(boDe))
+                using (FrmTaoCauHoi formTaoCauHoi = new FrmTaoCauHoi(boDe,_networkService))
                 {
                     DialogResult ketQuaNhap = formTaoCauHoi.ShowDialog();
 

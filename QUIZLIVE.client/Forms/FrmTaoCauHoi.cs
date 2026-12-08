@@ -1,4 +1,7 @@
-﻿using System;
+﻿using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.Messages;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -6,13 +9,14 @@ using System.Drawing;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
-using QUIZLIVE.shared.BoCauHoi;
 
 namespace QUIZLIVE.client.Forms
 {
     public partial class FrmTaoCauHoi : Form
     {
         private BoCauHoiQuiz _currentQuiz;
+
+        private readonly ClientNetworkService? _networkService;
 
         private int _chiSoIndex = -1;
         public BoCauHoiQuiz QuizFinish => _currentQuiz;
@@ -22,10 +26,11 @@ namespace QUIZLIVE.client.Forms
             InitializeComponent();
         }
 
-        public FrmTaoCauHoi(BoCauHoiQuiz quiz1)
+        public FrmTaoCauHoi(BoCauHoiQuiz quiz1, ClientNetworkService? networkService = null)
         {
             InitializeComponent();
             _currentQuiz = quiz1;
+            _networkService = networkService;
             // simplify Colums !
             bangQuestionListView.RowHeadersVisible = false;
             bangQuestionListView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
@@ -52,8 +57,15 @@ namespace QUIZLIVE.client.Forms
         private void LamMoiBangData()
         {
             bangQuestionListView.DataSource = null;
-            bangQuestionListView.DataSource = _currentQuiz.listCauHoi;
-            bangQuestionListView.Columns["TimeLimit"].Visible = false;
+            if (_currentQuiz.listCauHoi != null && _currentQuiz.listCauHoi.Count > 0)
+            {
+                bangQuestionListView.DataSource = new System.ComponentModel.BindingList<ChiTietCauHoi>(_currentQuiz.listCauHoi);
+            }
+            // Tam thoi xoa TimeLimit!
+            if (bangQuestionListView.Columns["TimeLimit"] != null)
+            {
+                bangQuestionListView.Columns["TimeLimit"].Visible = false;
+            }
 
         }
 
@@ -86,27 +98,81 @@ namespace QUIZLIVE.client.Forms
         }
 
 
-        private void BtnHoanThanh_Click(object sender, EventArgs e)
+        private async void BtnHoanThanh_Click(object sender, EventArgs e)
         {
             if (_currentQuiz.listCauHoi.Count == 0)
             {
-                MessageBox.Show("Vui lòng nhập ít nhất 1 câu hỏi !");
-                return;
+                var confirm = MessageBox.Show( "Danh sách câu hỏi đang trống. Bạn có chắc muốn xóa toàn bộ câu hỏi của bộ đề này không?","Xác nhận",
+        MessageBoxButtons.YesNo,
+        MessageBoxIcon.Question
+    );
+                if (confirm != DialogResult.Yes)
+                    return;
             }
-            else
-            {
-                string json = JsonSerializer.Serialize(_currentQuiz.listCauHoi);
+
+            this.ActiveControl = null;
+            BtnHoanThanh.Enabled = false;
+
+            try
+                {
+                    var requestDataAddQuestion = new AddQuestionsRequest
+                    {
+                        QuizSetId = _currentQuiz.QuizId,
+                        Questions = _currentQuiz.listCauHoi
+                    };
+
+                var RequestAddQuestion = new NetworkMessage
+                {
+                    Type = MessageTypes.AddQuestionsRequest,
+                    Data = ProtocolJson.ToElement(requestDataAddQuestion)
+                };
+
+                NetworkMessage ResponseQuestion = await _networkService.SendRequestAsync(
+                    RequestAddQuestion,
+                    MessageTypes.AddQuestionsResponse
+                );
+
+                var resultDataAddQuestion = ProtocolJson.ReadData<AddQuestionsResponse>(ResponseQuestion.Data);
+
+                if (resultDataAddQuestion == null || !resultDataAddQuestion.Success)
+                {
+                    MessageBox.Show(resultDataAddQuestion?.Message ?? "Lưu chi tiết câu hỏi thất bại!");
+                    return;
+                }
+
+                MessageBox.Show(
+                    $"Đã lưu {_currentQuiz.listCauHoi.Count} câu hỏi thành công!",
+                    "Thông báo",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+
                 this.DialogResult = DialogResult.OK;
                 this.Close();
-                // chua gui JSON len server
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi gửi câu hỏi lên Server:\n" + ex.Message);
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    BtnHoanThanh.Enabled = true;
+            }
+
+            
+
         }
 
         private void BtnSua_Click(object sender, EventArgs e)
         {
-            if (_chiSoIndex < 0 || _chiSoIndex >= bangQuestionListView.ColumnCount)
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
             {
                 MessageBox.Show("Vui lòng chọn ít nhất 1 cột để sửa !");
+                return;
+            }
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
+            {
                 return;
             }
             var ChangeOption = _currentQuiz.listCauHoi[_chiSoIndex];
@@ -117,6 +183,8 @@ namespace QUIZLIVE.client.Forms
             ChangeOption.OptionD = txtDapAnD.Text;
             ChangeOption.DapAn = txtDapAn.Text;
 
+            _chiSoIndex = -1;
+
             LamMoiBangData();
             txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear();
             txtDapAnC.Clear(); txtDapAnD.Clear(); txtDapAn.Clear();
@@ -125,12 +193,14 @@ namespace QUIZLIVE.client.Forms
 
         private void BtnXoa_Click(object sender, EventArgs e)
         {
-            if (_chiSoIndex < 0 || _chiSoIndex >= bangQuestionListView.ColumnCount)
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
             {
                 MessageBox.Show("Vui lòng chọn ít nhất 1 cột để xóa !");
                 return;
             }
             _currentQuiz.listCauHoi.RemoveAt(_chiSoIndex);
+
+            _chiSoIndex = -1;
             LamMoiBangData();
             txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear();
             txtDapAnC.Clear(); txtDapAnD.Clear(); txtDapAn.Clear();
@@ -139,7 +209,7 @@ namespace QUIZLIVE.client.Forms
 
         private void bangQuestionListView_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.RowIndex >= bangQuestionListView.ColumnCount) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _currentQuiz.listCauHoi.Count) return;
             _chiSoIndex = e.RowIndex;
             var Option = _currentQuiz.listCauHoi[_chiSoIndex];
 

@@ -1,33 +1,38 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Text;
+using System.IO;
 using System.Windows.Forms;
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared;
 using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.Messages;
 
 namespace QUIZLIVE.client.Forms
 {
     public partial class FrmDanhSachPhong : Form
     {
-        private List<BoCauHoiQuiz> _danhSachPhong;
+        private readonly ClientNetworkService? _networkService;
+        private readonly List<BoCauHoiQuiz> _danhSachPhong;
+
         public FrmDanhSachPhong()
         {
             InitializeComponent();
+            _danhSachPhong = new List<BoCauHoiQuiz>();
         }
-        public FrmDanhSachPhong(List<BoCauHoiQuiz> danhSachPhong)
+
+        public FrmDanhSachPhong(List<BoCauHoiQuiz> danhSachPhong, ClientNetworkService? networkService = null)
         {
             InitializeComponent();
-            _danhSachPhong = danhSachPhong;
+            _danhSachPhong = danhSachPhong ?? new List<BoCauHoiQuiz>();
+            _networkService = networkService;
             SetUpDataGridView();
             LoadData();
         }
 
         private void FrmDanhSachPhong_Load(object sender, EventArgs e)
         {
-
         }
+
         public void SetUpDataGridView()
         {
             dgvDanhSachPhong.AutoGenerateColumns = false;
@@ -68,12 +73,15 @@ namespace QUIZLIVE.client.Forms
             });
 
             OptionManage();
-
         }
+
         private void LoadData()
         {
             dgvDanhSachPhong.DataSource = null;
-            dgvDanhSachPhong.DataSource = _danhSachPhong;
+            if (_danhSachPhong.Count > 0)
+            {
+                dgvDanhSachPhong.DataSource = new List<BoCauHoiQuiz>(_danhSachPhong);
+            }
         }
 
         private void OptionManage()
@@ -89,12 +97,63 @@ namespace QUIZLIVE.client.Forms
             dgvDanhSachPhong.Columns.Add(btnManage);
         }
 
-        private void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        private async void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || dgvDanhSachPhong.Columns[e.ColumnIndex].Name != "ColumnManage") return;
+            if (e.RowIndex < 0 || dgvDanhSachPhong.Columns[e.ColumnIndex].Name != "ColumnManage")
+                return;
+
             var selectedRow = dgvDanhSachPhong.Rows[e.RowIndex].DataBoundItem as BoCauHoiQuiz;
-            if (selectedRow == null) return;
-            using ( FrmTaoCauHoi formManage = new FrmTaoCauHoi(selectedRow) )
+            if (selectedRow == null)
+                return;
+
+            if (_networkService != null && selectedRow.QuizId > 0)
+            {
+                dgvDanhSachPhong.Enabled = false;
+                try
+                {
+                    var req = new NetworkMessage
+                    {
+                        Type = MessageTypes.GetMyDetailQuestionRequest,
+                        Data = ProtocolJson.ToElement(new GetMyDetailQuestionRequest
+                        {
+                            GetQuizID = selectedRow.QuizId
+                        })
+                    };
+
+                    NetworkMessage response = await _networkService.SendRequestAsync(
+                        req,
+                        MessageTypes.GetMyDetailQuestionResponse
+                    );
+
+                    var dataAfterResponse = ProtocolJson.ReadData<GetMyDetailQuestionResponse>(response.Data);
+
+                    if (dataAfterResponse == null || !dataAfterResponse.Success)
+                    {
+                        MessageBox.Show(dataAfterResponse?.Message ?? "Lỗi khi tải chi tiết câu hỏi từ server!");
+                        return;
+                    }
+
+                    selectedRow.listCauHoi = dataAfterResponse.Questions ?? new List<ChiTietCauHoi>();
+                }
+                catch (IOException)
+                {
+                    MessageBox.Show("Lỗi kết nối mạng (IO)!");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Lỗi kết nối server:\n" + ex.Message);
+                    return;
+                }
+                finally
+                {
+                 
+                    if (!IsDisposed)
+                        dgvDanhSachPhong.Enabled = true;
+                }
+            }
+
+            using (FrmTaoCauHoi formManage = new FrmTaoCauHoi(selectedRow, _networkService))
             {
                 if (formManage.ShowDialog() == DialogResult.OK)
                 {

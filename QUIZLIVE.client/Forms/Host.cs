@@ -18,9 +18,7 @@ namespace QUIZLIVE.client.Forms
         private readonly AuthResponse _thongTinHost;
        
         private Form _currentChildForm = null;
-        public Host(
-    ClientNetworkService networkService,
-    AuthResponse thongTinHost)
+        public Host( ClientNetworkService networkService,AuthResponse thongTinHost)
         {
             InitializeComponent();
 
@@ -30,6 +28,10 @@ namespace QUIZLIVE.client.Forms
             Text = $"QuizLive - Host: {_thongTinHost.FullName}";
         }
 
+        public Host()
+        {
+            InitializeComponent();
+        }
 
         private void pictureBox1_Click(object sender, EventArgs e)
         {
@@ -80,7 +82,7 @@ namespace QUIZLIVE.client.Forms
 
         private void panelContent_Paint(object sender, PaintEventArgs e)
         {
-
+                
         }
 
         private void MoForm(Form childForm)
@@ -100,7 +102,7 @@ namespace QUIZLIVE.client.Forms
         }
 
         private void RankingBtn_Click(object sender, EventArgs e)
-        {
+        {   
 
         }
 
@@ -155,10 +157,7 @@ namespace QUIZLIVE.client.Forms
                     return;
                 }
 
-                List<QuizSetSummary>? danhSachSQL =
-                    ProtocolJson.ReadData<List<QuizSetSummary>>(
-                        response.Data
-                    );
+                List<QuizSetSummary>? danhSachSQL = ProtocolJson.ReadData<List<QuizSetSummary>>(response.Data);
 
                 if (danhSachSQL == null)
                 {
@@ -194,8 +193,7 @@ namespace QUIZLIVE.client.Forms
                 }
 
                 
-                FrmDanhSachPhong danhsach =
-                    new FrmDanhSachPhong(danhSachHienThi);
+                FrmDanhSachPhong danhsach = new FrmDanhSachPhong(danhSachHienThi, _networkService);
 
                 danhsach.Show(this);
 

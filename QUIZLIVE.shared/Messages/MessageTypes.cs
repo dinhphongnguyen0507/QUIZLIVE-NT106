@@ -21,6 +21,10 @@ namespace QUIZLIVE.shared.Messages
 
         public const string GetMyQuizSetsResponse =
             "GET_MY_QUIZ_SETS_RESPONSE";
+        public const string GetMyDetailQuestionRequest = "GET_QUIZ_DETAILS_REQUEST";
+        public const string GetMyDetailQuestionResponse = "GET_QUIZ_DETAILS_RESPONSE";
+        public const string AddQuestionsRequest = "ADD_QUESTIONS_REQUEST";
+        public const string AddQuestionsResponse = "ADD_QUESTIONS_RESPONSE";
 
     }
 }

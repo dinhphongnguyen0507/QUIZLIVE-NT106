@@ -144,9 +144,9 @@
             // BtnHoanThanh
             // 
             BtnHoanThanh.BackColor = SystemColors.HotTrack;
-            BtnHoanThanh.Location = new Point(284, 663);
+            BtnHoanThanh.Location = new Point(298, 663);
             BtnHoanThanh.Name = "BtnHoanThanh";
-            BtnHoanThanh.Size = new Size(199, 49);
+            BtnHoanThanh.Size = new Size(199, 44);
             BtnHoanThanh.TabIndex = 11;
             BtnHoanThanh.Text = "Hoàn Thành";
             BtnHoanThanh.UseVisualStyleBackColor = false;
