@@ -58,13 +58,13 @@ namespace QUIZLIVE.server.Repositories
         {
             string sql = @"
         SELECT
-            QuizSetId,
-            Title,
-            Description,
-            CreatedAt
+        QuizSetId,
+        Title,
+        Description,
+        CreateAT AS CreatedAt
         FROM dbo.QuizSets
         WHERE HostId = @HostId
-        ORDER BY CreatedAt DESC;
+        ORDER BY CreateAT DESC;
     ";
 
             List<QuizSetSummary> danhSach = new();

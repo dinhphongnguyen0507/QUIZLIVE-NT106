@@ -204,9 +204,6 @@ namespace QUIZLIVE.client.Forms
 
         }
 
-        private void txtSoLuong_TextChanged(object sender, EventArgs e)
-        {
-
-        }
+       
     }
 }

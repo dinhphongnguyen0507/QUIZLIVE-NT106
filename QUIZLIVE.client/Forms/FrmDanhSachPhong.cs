@@ -51,19 +51,7 @@ namespace QUIZLIVE.client.Forms
                 DataPropertyName = "RoomName"
             });
 
-            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "colMaPin",
-                HeaderText = "Mã PIN",
-                DataPropertyName = "MaPin"
-            });
-
-            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "colSoNguoi",
-                HeaderText = "Người tham gia",
-                DataPropertyName = "SoNguoi"
-            });
+           
 
             dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
             {
@@ -113,20 +101,20 @@ namespace QUIZLIVE.client.Forms
 
         private async void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            // Kiểm tra người dùng có bấm vào một dòng hợp lệ không
+            
             if (e.RowIndex < 0 || e.ColumnIndex < 0)
                 return;
 
-            // Lấy tên cột vừa được bấm
+            
             string tenCot = dgvDanhSachPhong.Columns[e.ColumnIndex].Name;
 
-            // Lấy bộ câu hỏi của dòng được chọn
+            
             var selectedRow = dgvDanhSachPhong.Rows[e.RowIndex].DataBoundItem as BoCauHoiQuiz;
 
             if (selectedRow == null)
                 return;
 
-            // TRƯỜNG HỢP 1: Bấm nút Bắt đầu
+            
             if (tenCot == "ColumnStart")
             {
                 if (_networkService == null)
@@ -143,12 +131,12 @@ namespace QUIZLIVE.client.Forms
 
                 string? maPin = null;
 
-                // Khóa bảng trong lúc chờ Server để tránh bấm nhiều lần
+               
                 dgvDanhSachPhong.Enabled = false;
 
                 try
                 {
-                    // Gửi yêu cầu tạo phòng kèm QuizSetId của bộ câu hỏi được chọn
+                    
                     var reqTaoPhong = new NetworkMessage
                     {
                         Type = MessageTypes.CreateRoomRequest,
@@ -172,7 +160,7 @@ namespace QUIZLIVE.client.Forms
                     var ketQuaTaoPhong =
                         ProtocolJson.ReadData<CreateRoomResponse>(response.Data);
 
-                    // Chỉ nhận PIN khi Server báo tạo phòng thành công
+                    
                     if (ketQuaTaoPhong == null || !ketQuaTaoPhong.Success ||
                         string.IsNullOrWhiteSpace(ketQuaTaoPhong.Pin))
                     {
@@ -213,7 +201,7 @@ namespace QUIZLIVE.client.Forms
                         dgvDanhSachPhong.Enabled = true;
                 }
 
-                // Mở phòng chờ và hiển thị PIN thật do Server tạo
+                
                 using (FrmHostWaitingRoom lobby = new FrmHostWaitingRoom(selectedRow))
                 {
                     lobby.SetRoomPin(maPin);
@@ -223,7 +211,7 @@ namespace QUIZLIVE.client.Forms
                 return;
             }
 
-            // TRƯỜNG HỢP 2: Bấm nút Manage
+            
             if (tenCot != "ColumnManage")
                 return;
 
