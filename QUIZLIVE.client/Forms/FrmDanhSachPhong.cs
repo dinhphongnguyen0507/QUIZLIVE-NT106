@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
@@ -129,8 +129,94 @@ namespace QUIZLIVE.client.Forms
             // TRƯỜNG HỢP 1: Bấm nút Bắt đầu
             if (tenCot == "ColumnStart")
             {
+                if (_networkService == null)
+                {
+                    MessageBox.Show("Không tìm thấy kết nối Server!");
+                    return;
+                }
+
+                if (selectedRow.QuizId <= 0)
+                {
+                    MessageBox.Show("Mã bộ câu hỏi không hợp lệ!");
+                    return;
+                }
+
+                string? maPin = null;
+
+                // Khóa bảng trong lúc chờ Server để tránh bấm nhiều lần
+                dgvDanhSachPhong.Enabled = false;
+
+                try
+                {
+                    // Gửi yêu cầu tạo phòng kèm QuizSetId của bộ câu hỏi được chọn
+                    var reqTaoPhong = new NetworkMessage
+                    {
+                        Type = MessageTypes.CreateRoomRequest,
+                        Data = ProtocolJson.ToElement(new CreateRoomRequest
+                        {
+                            QuizSetId = selectedRow.QuizId
+                        })
+                    };
+
+                    NetworkMessage response = await _networkService.SendRequestAsync(
+                        reqTaoPhong,
+                        MessageTypes.CreateRoomResponse
+                    );
+
+                    if (response.Type != MessageTypes.CreateRoomResponse)
+                    {
+                        MessageBox.Show("Phản hồi từ Server không hợp lệ!");
+                        return;
+                    }
+
+                    var ketQuaTaoPhong =
+                        ProtocolJson.ReadData<CreateRoomResponse>(response.Data);
+
+                    // Chỉ nhận PIN khi Server báo tạo phòng thành công
+                    if (ketQuaTaoPhong == null || !ketQuaTaoPhong.Success ||
+                        string.IsNullOrWhiteSpace(ketQuaTaoPhong.Pin))
+                    {
+                        MessageBox.Show(
+                            ketQuaTaoPhong?.Message ?? "Tạo phòng thất bại!",
+                            "Tạo phòng thất bại",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning
+                        );
+                        return;
+                    }
+
+                    maPin = ketQuaTaoPhong.Pin;
+                }
+                catch (IOException)
+                {
+                    MessageBox.Show(
+                        "Mất kết nối đến Server, không thể tạo phòng!",
+                        "Lỗi kết nối",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error
+                    );
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "Không thể tạo phòng!\n" + ex.Message,
+                        "Lỗi kết nối",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error
+                    );
+                    return;
+                }
+                finally
+                {
+                    if (!IsDisposed)
+                        dgvDanhSachPhong.Enabled = true;
+                }
+
+                // Mở phòng chờ và hiển thị PIN thật do Server tạo
                 using (FrmHostWaitingRoom lobby = new FrmHostWaitingRoom(selectedRow))
                 {
+                    lobby.SetRoomPin(maPin);
                     lobby.ShowDialog(this);
                 }
 

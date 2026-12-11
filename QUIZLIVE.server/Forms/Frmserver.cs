@@ -21,6 +21,7 @@ namespace QUIZLIVE.server
 
         private readonly AuthService authService = new AuthService();
         private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
+        private readonly GameRoomRepository gameRoomRepository = new GameRoomRepository();
 
         public Frmserver()
         {
@@ -295,6 +296,110 @@ namespace QUIZLIVE.server
                         }
                 
 
+                    case MessageTypes.CreateRoomRequest:
+                        {
+                            responseType = MessageTypes.CreateRoomResponse;
+
+                            CreateRoomRequest? data =
+                                ProtocolJson.ReadData<CreateRoomRequest>(
+                                    request.Data
+                                );
+
+                            // 1. Host phai dang nhap truoc khi tao phong
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new CreateRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+
+                            if (data == null || data.QuizSetId <= 0)
+                            {
+                                result = new CreateRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Ma bo cau hoi khong hop le."
+                                };
+
+                                break;
+                            }
+
+                            // 2. Bo cau hoi phai thuoc quyen so huu cua Host nay
+                            if (!gameRoomRepository.QuizSetBelongsToHost(
+                                    data.QuizSetId,
+                                    hostIdDangNhap.Value))
+                            {
+                                result = new CreateRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Bo cau hoi khong ton tai hoac khong thuoc quyen so huu cua ban."
+                                };
+
+                                WriteLog(
+                                    $"Tu choi tao phong. HostId = {hostIdDangNhap}, " +
+                                    $"QuizSetId = {data.QuizSetId} khong thuoc Host nay."
+                                );
+
+                                break;
+                            }
+
+                            // 3. Sinh PIN 6 chu so khong trung va luu phong vao SQL Server
+                            int? roomId = null;
+                            string pin = "";
+
+                            for (int lanThu = 1; lanThu <= 10 && !roomId.HasValue; lanThu++)
+                            {
+                                pin = TaoMaPin();
+
+                                if (gameRoomRepository.PinExists(pin))
+                                    continue;
+
+                                try
+                                {
+                                    roomId = gameRoomRepository.CreateRoom(
+                                        data.QuizSetId,
+                                        pin
+                                    );
+                                }
+                                catch (Microsoft.Data.SqlClient.SqlException sqlEx)
+                                    when (sqlEx.Number == 2627 || sqlEx.Number == 2601)
+                                {
+                                    // PIN vua bi phong khac dung cung luc (vi pham UNIQUE), sinh PIN khac
+                                }
+                            }
+
+                            if (!roomId.HasValue)
+                            {
+                                result = new CreateRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Khong the tao ma PIN, vui long thu lai."
+                                };
+
+                                break;
+                            }
+
+                            // 4. Tra ket qua ve Client
+                            result = new CreateRoomResponse
+                            {
+                                Success = true,
+                                Message = "Tao phong thanh cong.",
+                                RoomId = roomId.Value,
+                                Pin = pin
+                            };
+
+                            WriteLog(
+                                $"Tao phong thanh cong. HostId = {hostIdDangNhap}, " +
+                                $"QuizSetId = {data.QuizSetId}, RoomId = {roomId}, PIN = {pin}"
+                            );
+
+                            break;
+                        }
+
                     case "REGISTER_REQUEST":
                         {
                             RegisterRequest? data =
@@ -400,6 +505,16 @@ namespace QUIZLIVE.server
                         Message = "Server khong the tao bo chi tiet cau hoi ! "
                     };
                 }
+                else if (request.Type == MessageTypes.CreateRoomRequest)
+                {
+                    responseType = MessageTypes.CreateRoomResponse;
+
+                    result = new CreateRoomResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the tao phong."
+                    };
+                }
                 else
                 {
                     responseType = request.Type switch
@@ -427,6 +542,14 @@ namespace QUIZLIVE.server
                 RequestId = request.RequestId,
                 Data = ProtocolJson.ToElement(result)
             };
+        }
+
+        // Sinh ma PIN ngau nhien gom 6 chu so (100000 - 999999)
+        private static string TaoMaPin()
+        {
+            int so = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000);
+
+            return so.ToString();
         }
 
         private void WriteLog(string message)

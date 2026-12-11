@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -25,6 +25,8 @@ namespace QUIZLIVE.shared.Messages
         public const string GetMyDetailQuestionResponse = "GET_QUIZ_DETAILS_RESPONSE";
         public const string AddQuestionsRequest = "ADD_QUESTIONS_REQUEST";
         public const string AddQuestionsResponse = "ADD_QUESTIONS_RESPONSE";
+        public const string CreateRoomRequest = "CREATE_ROOM_REQUEST";
+        public const string CreateRoomResponse = "CREATE_ROOM_RESPONSE";
 
     }
 }

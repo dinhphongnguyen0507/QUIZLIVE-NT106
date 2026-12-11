@@ -1,0 +1,85 @@
+using System.Data;
+using Microsoft.Data.SqlClient;
+using QUIZLIVE.server.Database;
+
+namespace QUIZLIVE.server.Repositories
+{
+    public class GameRoomRepository
+    {
+        // Kiem tra bo cau hoi co ton tai va thuoc ve Host dang dang nhap khong
+        public bool QuizSetBelongsToHost(int quizSetId, int hostId)
+        {
+            string sql = @"
+                SELECT COUNT(1)
+                FROM dbo.QuizSets
+                WHERE QuizSetId = @QuizSetId
+                  AND HostId = @HostId";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizSetId;
+            command.Parameters.Add("@HostId", SqlDbType.Int).Value = hostId;
+
+            connection.Open();
+
+            int count = Convert.ToInt32(command.ExecuteScalar());
+
+            return count > 0;
+        }
+
+        // Kiem tra PIN da duoc dung cho phong nao chua
+        public bool PinExists(string pin)
+        {
+            string sql = @"
+                SELECT COUNT(1)
+                FROM dbo.GameRooms
+                WHERE Pin = @Pin";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@Pin", SqlDbType.Char, 6).Value = pin;
+
+            connection.Open();
+
+            int count = Convert.ToInt32(command.ExecuteScalar());
+
+            return count > 0;
+        }
+
+        // Luu phong moi vao SQL Server, tra ve RoomId vua tao
+        public int CreateRoom(int quizSetId, string pin)
+        {
+            string sql = @"
+                INSERT INTO dbo.GameRooms
+                (
+                    QuizSetId,
+                    Pin
+                )
+                VALUES
+                (
+                    @QuizSetId,
+                    @Pin
+                );
+
+                SELECT CAST(SCOPE_IDENTITY() AS INT);
+            ";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizSetId;
+            command.Parameters.Add("@Pin", SqlDbType.Char, 6).Value = pin;
+
+            connection.Open();
+
+            int roomId = Convert.ToInt32(command.ExecuteScalar());
+
+            return roomId;
+        }
+    }
+}
