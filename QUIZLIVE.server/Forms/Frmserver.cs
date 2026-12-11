@@ -369,7 +369,7 @@ namespace QUIZLIVE.server
             }
             catch (Exception ex)
             {
-                WriteLog("Loi nghiep vu: " + ex.Message);
+                WriteLog("Loi nghiep vu: " + ex.ToString());
 
                 if (request.Type == MessageTypes.CreateQuizSetRequest)
                 {

@@ -1,0 +1,3243 @@
+﻿=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmDanhSachPhong.cs ===
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows.Forms;
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared;
+using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.Messages;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmDanhSachPhong : Form
+    {
+        private readonly ClientNetworkService? _networkService;
+        private readonly List<BoCauHoiQuiz> _danhSachPhong;
+
+        public FrmDanhSachPhong()
+        {
+            InitializeComponent();
+            _danhSachPhong = new List<BoCauHoiQuiz>();
+        }
+
+        public FrmDanhSachPhong(List<BoCauHoiQuiz> danhSachPhong, ClientNetworkService? networkService = null)
+        {
+            InitializeComponent();
+            _danhSachPhong = danhSachPhong ?? new List<BoCauHoiQuiz>();
+            _networkService = networkService;
+            SetUpDataGridView();
+            LoadData();
+        }
+
+        private void FrmDanhSachPhong_Load(object sender, EventArgs e)
+        {
+        }
+
+        public void SetUpDataGridView()
+        {
+            dgvDanhSachPhong.AutoGenerateColumns = false;
+            dgvDanhSachPhong.AllowUserToAddRows = false;
+            dgvDanhSachPhong.ReadOnly = true;
+            dgvDanhSachPhong.RowHeadersVisible = false;
+            dgvDanhSachPhong.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvDanhSachPhong.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvDanhSachPhong.RowTemplate.Height = 40;
+            dgvDanhSachPhong.Columns.Clear();
+
+            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "colRoomName",
+                HeaderText = "Tên phòng",
+                DataPropertyName = "RoomName"
+            });
+
+            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "colMaPin",
+                HeaderText = "Mã PIN",
+                DataPropertyName = "MaPin"
+            });
+
+            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "colSoNguoi",
+                HeaderText = "Người tham gia",
+                DataPropertyName = "SoNguoi"
+            });
+
+            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "colTrangThai",
+                HeaderText = "Trạng thái",
+                DataPropertyName = "trangthaiState"
+            });
+
+            OptionManage();
+        }
+
+        private void LoadData()
+        {
+            dgvDanhSachPhong.DataSource = null;
+            if (_danhSachPhong.Count > 0)
+            {
+                dgvDanhSachPhong.DataSource = new List<BoCauHoiQuiz>(_danhSachPhong);
+            }
+        }
+
+        private void OptionManage()
+        {
+            var btnManage = new DataGridViewButtonColumn
+            {
+                Name = "ColumnManage",
+                HeaderText = "Thao tác",
+                Text = "Manage",
+                UseColumnTextForButtonValue = true,
+                Width = 90
+            };
+            dgvDanhSachPhong.Columns.Add(btnManage);
+        }
+
+        private async void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || dgvDanhSachPhong.Columns[e.ColumnIndex].Name != "ColumnManage")
+                return;
+
+            var selectedRow = dgvDanhSachPhong.Rows[e.RowIndex].DataBoundItem as BoCauHoiQuiz;
+            if (selectedRow == null)
+                return;
+
+            if (_networkService != null && selectedRow.QuizId > 0)
+            {
+                dgvDanhSachPhong.Enabled = false;
+                try
+                {
+                    var req = new NetworkMessage
+                    {
+                        Type = MessageTypes.GetMyDetailQuestionRequest,
+                        Data = ProtocolJson.ToElement(new GetMyDetailQuestionRequest
+                        {
+                            GetQuizID = selectedRow.QuizId
+                        })
+                    };
+
+                    NetworkMessage response = await _networkService.SendRequestAsync(
+                        req,
+                        MessageTypes.GetMyDetailQuestionResponse
+                    );
+
+                    var dataAfterResponse = ProtocolJson.ReadData<GetMyDetailQuestionResponse>(response.Data);
+
+                    if (dataAfterResponse == null || !dataAfterResponse.Success)
+                    {
+                        MessageBox.Show(dataAfterResponse?.Message ?? "Lỗi khi tải chi tiết câu hỏi từ server!");
+                        return;
+                    }
+
+                    selectedRow.listCauHoi = dataAfterResponse.Questions ?? new List<ChiTietCauHoi>();
+                }
+                catch (IOException)
+                {
+                    MessageBox.Show("Lỗi kết nối mạng (IO)!");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Lỗi kết nối server:\n" + ex.Message);
+                    return;
+                }
+                finally
+                {
+                 
+                    if (!IsDisposed)
+                        dgvDanhSachPhong.Enabled = true;
+                }
+            }
+
+            using (FrmTaoCauHoi formManage = new FrmTaoCauHoi(selectedRow, _networkService))
+            {
+                if (formManage.ShowDialog() == DialogResult.OK)
+                {
+                    dgvDanhSachPhong.Refresh();
+                }
+            }
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmLobby.cs ===
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmLobby : Form
+    {
+        private string _roomCode = "815493";
+
+        public FrmLobby()
+        {
+            InitializeComponent();
+            SetRoomCode(_roomCode);
+
+            // Dá»¯ liá»‡u giáº£ Ä‘á»ƒ xem giao diá»‡n, chÆ°a káº¿t ná»‘i Server.
+            SetPlayers(new[]
+            {
+                "Terry", "Luke", "Lilly", "Aylin", "Alaiya",
+                "Alexa", "Darwin", "Freya", "Keira"
+            });
+        }
+
+        // Sau nÃ y thay PIN demo báº±ng mÃ£ phÃ²ng do Server tráº£ vá».
+        public void SetRoomCode(string roomCode)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(roomCode);
+            _roomCode = roomCode.Trim();
+            lblRoomCode.Text = _roomCode.Length == 6
+                ? _roomCode.Insert(3, " ")
+                : _roomCode;
+        }
+
+        // Gá»i trÃªn UI thread khi Server gá»­i danh sÃ¡ch ngÆ°á»i chÆ¡i má»›i.
+        public void SetPlayers(IEnumerable<string> players)
+        {
+            ArgumentNullException.ThrowIfNull(players);
+            flpPlayers.SuspendLayout();
+            try
+            {
+                // Dispose cÃ¡c control cÅ© Ä‘á»ƒ trÃ¡nh tÃ­ch lÅ©y tÃ i nguyÃªn GDI.
+                while (flpPlayers.Controls.Count > 0)
+                    flpPlayers.Controls[0].Dispose();
+
+                int count = 0;
+                foreach (string player in players)
+                {
+                    if (string.IsNullOrWhiteSpace(player))
+                        continue;
+
+                    count++;
+                    // KÃ­ch thÆ°á»›c card Ä‘Æ°á»£c scale theo DPI cá»§a mÃ n hÃ¬nh.
+                    Label card = new Label
+                    {
+                        Text = $"{count:00}   {player.Trim()}",
+                        TextAlign = ContentAlignment.MiddleLeft,
+                        Padding = new Padding(LogicalToDeviceUnits(12), 0, 0, 0),
+                        Size = new Size(LogicalToDeviceUnits(182), LogicalToDeviceUnits(58)),
+                        Margin = new Padding(LogicalToDeviceUnits(6)),
+                        BackColor = Color.FromArgb(83, 38, 153),
+                        ForeColor = Color.White,
+                        AutoEllipsis = true,
+                        AccessibleName = player.Trim()
+                    };
+                    flpPlayers.Controls.Add(card);
+                }
+
+                lblPlayerCount.Text = $"{count} ngÆ°á»i chÆ¡i";
+                lblWaiting.Text = count == 0
+                    ? "Äang chá» ngÆ°á»i chÆ¡i tham gia phÃ²ng..."
+                    : "NgÆ°á»i chÆ¡i Ä‘Ã£ tham gia. Host cÃ³ thá»ƒ báº¯t Ä‘áº§u!";
+                btnStart.Enabled = count > 0;
+            }
+            finally
+            {
+                flpPlayers.ResumeLayout();
+            }
+        }
+
+        private void btnCopyPin_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(_roomCode);
+                MessageBox.Show(this, "ÄÃ£ sao chÃ©p mÃ£ phÃ²ng!", "QuizLive");
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                MessageBox.Show(this, "KhÃ´ng thá»ƒ sao chÃ©p. Vui lÃ²ng thá»­ láº¡i.", "QuizLive");
+            }
+        }
+
+        private void btnStart_Click(object? sender, EventArgs e)
+        {
+            // Demo: Host má»Ÿ form trÃ¬nh chiáº¿u cÃ¢u há»i ngay trÃªn mÃ¡y nÃ y.
+            using FrmPlayGame game = new FrmPlayGame();
+            Hide();
+            try
+            {
+                game.ShowDialog();
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    Show();
+            }
+        }
+
+        private void btnExit_Click(object? sender, EventArgs e)
+        {
+            Close();
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmLogin.cs ===
+
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmLogin : Form
+    {
+        private readonly ClientNetworkService _networkService;
+        public AuthResponse? ThongTinHost { get; private set; }
+        public FrmLogin(ClientNetworkService networkService)
+        {
+            InitializeComponent();
+            _networkService = networkService;
+        }
+
+        private void txtUsername_Enter(object? sender, EventArgs e)
+        {
+            pnlUserLine.BackColor = Color.FromArgb(70, 23, 143);
+        }
+
+        private void txtUsername_Leave(object? sender, EventArgs e)
+        {
+            pnlUserLine.BackColor = Color.FromArgb(210, 212, 220);
+        }
+
+        private void txtPassword_Enter(object? sender, EventArgs e)
+        {
+            pnlPassLine.BackColor = Color.FromArgb(70, 23, 143);
+        }
+
+        private void txtPassword_Leave(object? sender, EventArgs e)
+        {
+            pnlPassLine.BackColor = Color.FromArgb(210, 212, 220);
+        }
+
+        private void chkShowPass_CheckedChanged(object? sender, EventArgs e)
+        {
+            txtPassword.UseSystemPasswordChar = !chkShowPass.Checked;
+        }
+
+        private async void btnLogin_Click(object? sender, EventArgs e)
+        {
+            string username = txtUsername.Text.Trim();
+            string password = txtPassword.Text;
+
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrEmpty(password))
+            {
+                MessageBox.Show("Vui lòng nhập đầy đủ thông tin!");
+                return;
+            }
+
+            btnLogin.Enabled = false;
+
+            try
+            {
+                LoginRequest data = new LoginRequest
+                {
+                    Username = username,
+                    Password = password
+                };
+
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.LoginRequest,
+                    Data = ProtocolJson.ToElement(data)
+                };
+
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.LoginResponse
+                    );
+
+                AuthResponse? result =
+                    ProtocolJson.ReadData<AuthResponse>(response.Data);
+
+                if (result == null)
+                {
+                    MessageBox.Show("Phản hồi từ Server không hợp lệ!");
+                    return;
+                }
+
+                if (result.Success)
+                {
+                    ThongTinHost = result;
+                    MessageBox.Show(
+                        result.Message,
+                        "Đăng nhập thành công",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information
+                    );
+
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                else
+                {
+                    MessageBox.Show(
+                        result.Message,
+                        "Đăng nhập thất bại",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể đăng nhập!\n" + ex.Message,
+                    "Lỗi kết nối",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    btnLogin.Enabled = true;
+            }
+        }
+
+        private void lnkRegister_LinkClicked(
+            object? sender,
+            LinkLabelLinkClickedEventArgs e)
+        {
+            using FrmRegister frmRegister =
+                new FrmRegister(_networkService);
+
+            Hide();
+
+            try
+            {
+                frmRegister.ShowDialog(this);
+            }
+            finally
+            {
+                Show();
+            }
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmPlayerJoin.cs ===
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Text;
+using System.Windows.Forms;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmPlayerJoin : Form
+    {
+        public FrmPlayerJoin()
+        {
+            InitializeComponent();
+        }
+
+        private void FrmPlayerJoin_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void lblSub_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void lblTitle_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void pnlCard_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void btnJoin_Click(object sender, EventArgs e)
+        {
+            string playerName = txtPlayerName.Text.Trim();
+            string roomCode = txtRoomCode.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(playerName))
+            {
+                MessageBox.Show("Vui lòng nhập thông tin đầy đủ!");
+                txtPlayerName.Focus();
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(roomCode))
+            {
+                MessageBox.Show("Vui lòng nhập đầy đủ thông tin!");
+                txtRoomCode.Focus();
+                return;
+            }
+            MessageBox.Show("Thông tin hợp lệ");
+        }
+
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+            this.Close();
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmPlayGame.cs ===
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmPlayGame : Form
+    {
+        // Chá»‰ dÃ¹ng cho báº£n demo. ChÆ°a láº¥y cÃ¢u há»i tá»« database / Server.
+        private sealed record DemoQuestion(string Text, string[] Answers,
+            int CorrectIndex, int Seconds);
+
+        private readonly DemoQuestion[] _questions =
+        {
+            new("What does \"é¦™è•‰\" mean?",
+                new[] { "banana", "apple", "watermelon", "cherry" }, 0, 15),
+            new("Thá»§ Ä‘Ã´ cá»§a Viá»‡t Nam lÃ  gÃ¬?",
+                new[] { "ÄÃ  Náºµng", "HÃ  Ná»™i", "Huáº¿", "TP. Há»“ ChÃ­ Minh" }, 1, 15),
+            new("TCP lÃ  viáº¿t táº¯t cá»§a cá»¥m tá»« nÃ o?",
+                new[] { "Transfer Control Port", "Total Connection Protocol",
+                    "Transmission Control Protocol", "Transport Client Process" }, 2, 20)
+        };
+
+        private readonly Button[] _answerButtons;
+        private readonly Color[] _answerColors;
+        private readonly string[] _symbols = { "â–²", "â—†", "â—", "â– " };
+        private int _questionIndex;
+        private int _remainingSeconds;
+        private bool _answered;
+        private bool _revealed;
+        private bool _started;
+        private int _selectedIndex = -1;
+
+        public FrmPlayGame()
+        {
+            InitializeComponent();
+            _answerButtons = new[] { btnAnswerA, btnAnswerB, btnAnswerC, btnAnswerD };
+            _answerColors = new[] { btnAnswerA.BackColor, btnAnswerB.BackColor,
+                btnAnswerC.BackColor, btnAnswerD.BackColor };
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (_started) return;
+            _started = true;
+            LoadQuestion(0);
+        }
+
+        private void LoadQuestion(int index)
+        {
+            questionTimer.Stop();
+            _questionIndex = index;
+            DemoQuestion question = _questions[index];
+            _answered = false;
+            _revealed = false;
+            _selectedIndex = -1;
+            _remainingSeconds = question.Seconds;
+
+            lblQuestionNumber.Text = $"CÃ¢u {index + 1} / {_questions.Length}";
+            lblQuestion.Text = question.Text;
+            lblTimer.Text = _remainingSeconds.ToString();
+            lblTimer.BackColor = Color.FromArgb(70, 23, 143);
+            lblTimerCaption.Text = "GIÃ‚Y CÃ’N Láº I";
+            lblFeedback.Text = "DEMO: báº¥m má»™t Ä‘Ã¡p Ã¡n Ä‘á»ƒ mÃ´ phá»ng lÆ°á»£t tráº£ lá»i.";
+            btnSkip.Text = "Bá» qua";
+            SetAnswerCount(0);
+            ShowQuestionImage(null);
+
+            for (int i = 0; i < _answerButtons.Length; i++)
+            {
+                _answerButtons[i].BackColor = _answerColors[i];
+                _answerButtons[i].Text = $"{_symbols[i]}   {question.Answers[i]}";
+                _answerButtons[i].Cursor = Cursors.Hand;
+            }
+
+            questionTimer.Start();
+        }
+
+        // Sau nÃ y nháº­n sá»‘ lÆ°á»£t tráº£ lá»i tháº­t tá»« Server (trÃªn UI thread).
+        public void SetAnswerCount(int count)
+        {
+            lblAnswerCount.Text = Math.Max(0, count).ToString();
+        }
+
+        // Form chá»‰ hiá»ƒn thá»‹ Image. BÃªn cung cáº¥p Image chá»‹u trÃ¡ch nhiá»‡m Dispose
+        // sau khi Ä‘Ã£ gá»¡ áº£nh khá»i form hoáº·c Ä‘Ã³ng form.
+        public void ShowQuestionImage(Image? image)
+        {
+            picQuestion.Image = image;
+            lblMediaPlaceholder.Visible = image == null;
+            picQuestion.Visible = image != null;
+            if (image != null) picQuestion.BringToFront();
+            else lblMediaPlaceholder.BringToFront();
+        }
+
+        private void questionTimer_Tick(object? sender, EventArgs e)
+        {
+            if (_revealed) return;
+            _remainingSeconds = Math.Max(0, _remainingSeconds - 1);
+            lblTimer.Text = _remainingSeconds.ToString();
+
+            if (_remainingSeconds <= 5)
+                lblTimer.BackColor = Color.FromArgb(226, 27, 60);
+
+            if (_remainingSeconds == 0)
+                RevealAnswer();
+        }
+
+        // NÃºt Ä‘Ã¡p Ã¡n trÃªn mÃ n Host chá»‰ dÃ¹ng Ä‘á»ƒ mÃ´ phá»ng 1 ngÆ°á»i chÆ¡i offline.
+        private void btnAnswer_Click(object? sender, EventArgs e)
+        {
+            if (!_started || _answered || _revealed ||
+                sender is not Button button || button.Tag is not int index)
+                return;
+
+            _answered = true;
+            _selectedIndex = index;
+            button.Text += "  (ÄÃ£ chá»n)";
+            SetAnswerCount(1);
+            lblFeedback.Text = "ÄÃ£ ghi nháº­n 1 lÆ°á»£t tráº£ lá»i demo. Chá» háº¿t giá» hoáº·c báº¥m Bá» qua.";
+            foreach (Button answer in _answerButtons)
+                answer.Cursor = Cursors.Default;
+        }
+
+        private void RevealAnswer()
+        {
+            if (_revealed) return;
+            _revealed = true;
+            questionTimer.Stop();
+            DemoQuestion question = _questions[_questionIndex];
+
+            for (int i = 0; i < _answerButtons.Length; i++)
+            {
+                bool correct = i == question.CorrectIndex;
+                _answerButtons[i].Text = $"{_symbols[i]}   {question.Answers[i]}"
+                    + (correct ? "  âœ“" : "");
+                _answerButtons[i].BackColor = correct
+                    ? Color.FromArgb(33, 144, 65)
+                    : Color.FromArgb(103, 106, 115);
+                _answerButtons[i].Cursor = Cursors.Default;
+            }
+
+            lblTimerCaption.Text = "ÄÃƒ Káº¾T THÃšC";
+            lblFeedback.Text = _selectedIndex < 0
+                ? $"ÄÃ¡p Ã¡n Ä‘Ãºng: {question.Answers[question.CorrectIndex]}"
+                : _selectedIndex == question.CorrectIndex
+                    ? "ChÃ­nh xÃ¡c!"
+                    : $"ChÆ°a Ä‘Ãºng. ÄÃ¡p Ã¡n: {question.Answers[question.CorrectIndex]}";
+            btnSkip.Text = _questionIndex + 1 < _questions.Length
+                ? "Tiáº¿p theo" : "Káº¿t thÃºc";
+        }
+
+        private void btnSkip_Click(object? sender, EventArgs e)
+        {
+            if (!_started) return;
+            if (!_revealed)
+                RevealAnswer();
+            else if (_questionIndex + 1 < _questions.Length)
+                LoadQuestion(_questionIndex + 1);
+            else
+                Close();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            questionTimer.Stop();
+            base.OnFormClosed(e);
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmQuizSetEditor.cs ===
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Text;
+using System.Windows.Forms;
+using QUIZLIVE.shared;
+using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.Messages;
+
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmQuizSetEditor : Form
+    {
+        public int? QuizSetIdDaTao { get; private set; }
+        private ClientNetworkService? _networkService;
+        public FrmQuizSetEditor()
+        {
+            InitializeComponent();
+        }
+
+        public FrmQuizSetEditor(ClientNetworkService networkService)
+            : this()
+        {
+            _networkService = networkService;
+        }
+        public event Action<BoCauHoiQuiz> OnQuizCreated;
+
+        private void lblLogo_Click(object sender, EventArgs e)
+        {
+
+        }
+
+
+        private void txtDescription_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void txtTitle_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void pnlCard_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private async void btnNext_Click(object sender, EventArgs e)
+        {
+            
+            string tenBoCauHoi = txtTitle.Text.Trim();
+            string moTa = txtDescription.Text.Trim();
+
+            
+            if (string.IsNullOrWhiteSpace(tenBoCauHoi))
+            {
+                MessageBox.Show("Vui long nhap ten bo cau hoi!");
+                txtTitle.Focus();
+                return;
+            }
+
+            
+            if (_networkService == null)
+            {
+                MessageBox.Show("Khong tim thay ket noi Server!");
+                return;
+            }
+
+            
+            if (QuizSetIdDaTao.HasValue)
+            {
+                MessageBox.Show(
+                    $"Bo cau hoi da duoc luu. QuizSetId = {QuizSetIdDaTao}"
+                );
+                return;
+            }
+
+            btnNext.Enabled = false;
+
+            try
+            {
+                
+                CreateQuizSetRequest requestData =
+                    new CreateQuizSetRequest
+                    {
+                        Title = tenBoCauHoi,
+                        Description = moTa
+                    };
+
+                
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.CreateQuizSetRequest,
+                    Data = ProtocolJson.ToElement(requestData)
+                };
+
+                
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.CreateQuizSetResponse
+                    );
+
+                
+                if (response.Type != MessageTypes.CreateQuizSetResponse)
+                {
+                    MessageBox.Show(
+                        "Server tra ve phan hoi khong hop le!"
+                    );
+                    return;
+                }
+
+                
+                CreateQuizSetResponse? ketQua =
+                    ProtocolJson.ReadData<CreateQuizSetResponse>(
+                        response.Data
+                    );
+
+                if (ketQua == null || !ketQua.Success ||
+                    !ketQua.QuizSetId.HasValue)
+                {
+                    MessageBox.Show(
+                        ketQua?.Message ?? "Khong the tao bo cau hoi!"
+                    );
+                    return;
+                }
+
+                // Luu lai ma bo cau hoi tu SQL Server
+                QuizSetIdDaTao = ketQua.QuizSetId.Value;
+
+                // Tao doi tuong bo cau hoi de chuyen sang form nhap cau hoi
+                BoCauHoiQuiz boDe = new BoCauHoiQuiz
+                {
+                    QuizId = QuizSetIdDaTao.Value,
+                    RoomName = tenBoCauHoi,
+                    MoTa = moTa ?? "",
+                    MaPin = "",
+                    MaxPlayer = 0,
+                    state = "Draft"
+                };
+
+                
+                this.Hide();
+
+                
+                using (FrmTaoCauHoi formTaoCauHoi = new FrmTaoCauHoi(boDe,_networkService))
+                {
+                    DialogResult ketQuaNhap = formTaoCauHoi.ShowDialog();
+
+                    
+                    this.Show();
+
+                    if (ketQuaNhap == DialogResult.OK)
+                    {
+                        BoCauHoiQuiz boDeHoanThanh = formTaoCauHoi.QuizFinish;
+
+                        MessageBox.Show(
+                            $"Da nhap {boDeHoanThanh.listCauHoi.Count} cau hoi!\n" +
+                            $"QuizSetId: {boDeHoanThanh.QuizId}\n\n" +
+                            "Buoc tiep theo se luu cac cau hoi nay vao SQL Server.",
+                            "Thong bao",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Loi khi tao bo cau hoi:\n" + ex.Message,
+                    "Loi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                
+                if (!QuizSetIdDaTao.HasValue)
+                {
+                    btnNext.Enabled = true;
+                }
+            }
+        }
+
+        private void lblTitle_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void FrmQuizSetEditor_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void txtSoLuong_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmRegister.cs ===
+
+using System;
+using System.Windows.Forms;
+
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmRegister : Form
+    {
+        private readonly ClientNetworkService _networkService;
+
+        public FrmRegister(ClientNetworkService networkService)
+        {
+            InitializeComponent();
+            _networkService = networkService;
+        }
+
+        private async void btnRegister_Click(object sender, EventArgs e)
+        {
+            string fullName = txtFullName.Text.Trim();
+            string username = txtUsername.Text.Trim();
+            string password = txtPassword.Text;
+            string confirmPass = txtConfirmPass.Text;
+
+            if (string.IsNullOrWhiteSpace(fullName) ||
+                string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrEmpty(password) ||
+                string.IsNullOrEmpty(confirmPass))
+            {
+                MessageBox.Show("Vui lòng nhập đầy đủ thông tin!");
+                return;
+            }
+
+            if (username.Any(char.IsWhiteSpace))
+            {
+                MessageBox.Show("Username không được chứa khoảng trắng!");
+                return;
+            }
+
+            if (password != confirmPass)
+            {
+                MessageBox.Show("Mật khẩu nhập lại không khớp!");
+                return;
+            }
+
+            btnRegister.Enabled = false;
+
+            try
+            {
+                RegisterRequest data = new RegisterRequest
+                {
+                    FullName = fullName,
+                    Username = username,
+                    Password = password
+                };
+
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.RegisterRequest,
+                    Data = ProtocolJson.ToElement(data)
+                };
+
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.RegisterResponse
+                    );
+
+                AuthResponse? result =
+                    ProtocolJson.ReadData<AuthResponse>(response.Data);
+
+                if (result == null)
+                {
+                    MessageBox.Show("Phản hồi từ Server không hợp lệ!");
+                    return;
+                }
+
+                if (result.Success)
+                {
+                    MessageBox.Show(
+                        "Đăng ký thành công! Bạn có thể đăng nhập.",
+                        "QuizLive",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information
+                    );
+
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                else
+                {
+                    MessageBox.Show(
+                        result.Message,
+                        "Đăng ký thất bại",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể đăng ký!\n" + ex.Message,
+                    "Lỗi kết nối",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    btnRegister.Enabled = true;
+            }
+        }
+
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmSelectRole.cs ===
+
+using System;
+using System.Net;
+using System.Windows.Forms;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.client.Services;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmSelectRole : Form
+    {
+        public FrmSelectRole()
+        {
+            InitializeComponent();
+        }
+
+        private void btnPlayer_Click(object? sender, EventArgs e)
+        {
+            using FrmPlayerJoin frm = new FrmPlayerJoin();
+            Hide();
+            try
+            {
+                frm.ShowDialog();
+            }
+            finally
+            {
+                Show();
+            }
+        }
+
+        private async void btnHost_Click(object? sender, EventArgs e)
+        {
+            string ip = txtServerIP.Text.Trim();
+
+            if (!IPAddress.TryParse(ip, out _))
+            {
+                MessageBox.Show("Dia chi IP khong hop le!");
+                return;
+            }
+
+            btnHost.Enabled = false;
+
+            try
+            {
+                await using var networkService =
+                    new ClientNetworkService();
+
+                await networkService.ConnectAsync(ip, 5000);
+
+                MessageBox.Show(
+                    "Da ket noi Server thanh cong!",
+                    "QuizLive"
+                );
+
+                using FrmLogin frmLogin =
+                    new FrmLogin(networkService);
+
+                Hide();
+
+                try
+                {
+                    if (frmLogin.ShowDialog(this) == DialogResult.OK)
+                    {
+                        AuthResponse? thongTinHost = frmLogin.ThongTinHost;
+
+                        if (thongTinHost == null || thongTinHost.HostId == null)
+                        {
+                            MessageBox.Show("Không nhận được thông tin tài khoản Host!");
+                            return;
+                        }
+
+                        using Host formHost = new Host(
+                            networkService,
+                            thongTinHost
+                        );
+
+                        formHost.ShowDialog(this);
+                    }
+                }
+                finally
+                {
+                    Show();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Khong the ket noi Server!\n" + ex.Message,
+                    "Loi ket noi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                btnHost.Enabled = true;
+            }
+        }
+
+        private void FrmSelectRole_Load(object sender, EventArgs e)
+        {
+
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\FrmTaoCauHoi.cs ===
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.Messages;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Forms;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class FrmTaoCauHoi : Form
+    {
+        private BoCauHoiQuiz _currentQuiz;
+
+        private readonly ClientNetworkService? _networkService;
+
+        private int _chiSoIndex = -1;
+        public BoCauHoiQuiz QuizFinish => _currentQuiz;
+
+        public FrmTaoCauHoi()
+        {
+            InitializeComponent();
+        }
+
+        public FrmTaoCauHoi(BoCauHoiQuiz quiz1, ClientNetworkService? networkService = null)
+        {
+            InitializeComponent();
+            _currentQuiz = quiz1;
+            _networkService = networkService;
+            // simplify Colums !
+            bangQuestionListView.RowHeadersVisible = false;
+            bangQuestionListView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            bangQuestionListView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            bangQuestionListView.ReadOnly = true;
+            LamMoiBangData();
+        }
+
+        private void label2_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void FrmTaoCauHoi_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void label1_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void LamMoiBangData()
+        {
+            bangQuestionListView.DataSource = null;
+            if (_currentQuiz.listCauHoi != null && _currentQuiz.listCauHoi.Count > 0)
+            {
+                bangQuestionListView.DataSource = new System.ComponentModel.BindingList<ChiTietCauHoi>(_currentQuiz.listCauHoi);
+            }
+            // Tam thoi xoa TimeLimit!
+            if (bangQuestionListView.Columns["TimeLimit"] != null)
+            {
+                bangQuestionListView.Columns["TimeLimit"].Visible = false;
+            }
+
+        }
+
+        private void BtnAdd_Click(object sender, EventArgs e)
+        {
+            if ( string.IsNullOrWhiteSpace(txtCauHoi.Text) || string.IsNullOrWhiteSpace(txtDapAn.Text) ||
+                string.IsNullOrWhiteSpace(txtDapAnA.Text) || string.IsNullOrWhiteSpace(txtDapAnB.Text) ||
+                string.IsNullOrWhiteSpace(txtDapAnC.Text) || string.IsNullOrWhiteSpace(txtDapAnD.Text) )
+            {
+                MessageBox.Show("Vui lòng nhập đầy đủ các trường ! ");
+                return;
+            }
+            var quiz = new ChiTietCauHoi
+            {
+                CauHoi = txtCauHoi.Text.Trim(),
+                OptionA = txtDapAnA.Text.Trim(),
+                OptionB = txtDapAnB.Text.Trim(),
+                OptionC = txtDapAnC.Text.Trim(),
+                OptionD = txtDapAnD.Text.Trim(),
+                DapAn = txtDapAn.Text.Trim()
+
+            };
+            _currentQuiz.listCauHoi.Add(quiz);
+
+            bangQuestionListView.DataSource = null;
+            bangQuestionListView.DataSource = _currentQuiz.listCauHoi;
+
+            txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear(); txtDapAnC.Clear(); txtDapAnD.Clear();
+            txtCauHoi.Focus();
+        }
+
+
+        private async void BtnHoanThanh_Click(object sender, EventArgs e)
+        {
+            if (_currentQuiz.listCauHoi.Count == 0)
+            {
+                var confirm = MessageBox.Show( "Danh sách câu hỏi đang trống. Bạn có chắc muốn xóa toàn bộ câu hỏi của bộ đề này không?","Xác nhận",
+        MessageBoxButtons.YesNo,
+        MessageBoxIcon.Question
+    );
+                if (confirm != DialogResult.Yes)
+                    return;
+            }
+
+            this.ActiveControl = null;
+            BtnHoanThanh.Enabled = false;
+
+            try
+                {
+                    var requestDataAddQuestion = new AddQuestionsRequest
+                    {
+                        QuizSetId = _currentQuiz.QuizId,
+                        Questions = _currentQuiz.listCauHoi
+                    };
+
+                var RequestAddQuestion = new NetworkMessage
+                {
+                    Type = MessageTypes.AddQuestionsRequest,
+                    Data = ProtocolJson.ToElement(requestDataAddQuestion)
+                };
+
+                NetworkMessage ResponseQuestion = await _networkService.SendRequestAsync(
+                    RequestAddQuestion,
+                    MessageTypes.AddQuestionsResponse
+                );
+
+                var resultDataAddQuestion = ProtocolJson.ReadData<AddQuestionsResponse>(ResponseQuestion.Data);
+
+                if (resultDataAddQuestion == null || !resultDataAddQuestion.Success)
+                {
+                    MessageBox.Show(resultDataAddQuestion?.Message ?? "Lưu chi tiết câu hỏi thất bại!");
+                    return;
+                }
+
+                MessageBox.Show(
+                    $"Đã lưu {_currentQuiz.listCauHoi.Count} câu hỏi thành công!",
+                    "Thông báo",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi gửi câu hỏi lên Server:\n" + ex.Message);
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    BtnHoanThanh.Enabled = true;
+            }
+
+            
+
+        }
+
+        private void BtnSua_Click(object sender, EventArgs e)
+        {
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
+            {
+                MessageBox.Show("Vui lòng chọn ít nhất 1 cột để sửa !");
+                return;
+            }
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
+            {
+                return;
+            }
+            var ChangeOption = _currentQuiz.listCauHoi[_chiSoIndex];
+            ChangeOption.CauHoi = txtCauHoi.Text;
+            ChangeOption.OptionA = txtDapAnA.Text;
+            ChangeOption.OptionB = txtDapAnB.Text;
+            ChangeOption.OptionC = txtDapAnC.Text;
+            ChangeOption.OptionD = txtDapAnD.Text;
+            ChangeOption.DapAn = txtDapAn.Text;
+
+            _chiSoIndex = -1;
+
+            LamMoiBangData();
+            txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear();
+            txtDapAnC.Clear(); txtDapAnD.Clear(); txtDapAn.Clear();
+            txtCauHoi.Focus();
+        }
+
+        private void BtnXoa_Click(object sender, EventArgs e)
+        {
+            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
+            {
+                MessageBox.Show("Vui lòng chọn ít nhất 1 cột để xóa !");
+                return;
+            }
+            _currentQuiz.listCauHoi.RemoveAt(_chiSoIndex);
+
+            _chiSoIndex = -1;
+            LamMoiBangData();
+            txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear();
+            txtDapAnC.Clear(); txtDapAnD.Clear(); txtDapAn.Clear();
+            txtCauHoi.Focus();
+        }
+
+        private void bangQuestionListView_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= _currentQuiz.listCauHoi.Count) return;
+            _chiSoIndex = e.RowIndex;
+            var Option = _currentQuiz.listCauHoi[_chiSoIndex];
+
+            txtCauHoi.Text = Option.CauHoi;
+            txtDapAn.Text = Option.DapAn;
+            txtDapAnA.Text = Option.OptionA;
+            txtDapAnB.Text = Option.OptionB;
+            txtDapAnC.Text = Option.OptionC;
+            txtDapAnD.Text = Option.OptionD;
+        }
+
+        private void bangQuestionListView_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+
+        }
+    }
+
+    internal class BoCauHoi
+    {
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Forms\Host.cs ===
+using QUIZLIVE.shared.BoCauHoi;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Text;
+using System.Windows.Forms;
+using QUIZLIVE.client.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
+
+namespace QUIZLIVE.client.Forms
+{
+    public partial class Host : System.Windows.Forms.Form
+    {
+        private readonly ClientNetworkService _networkService;
+        private readonly AuthResponse _thongTinHost;
+       
+        private Form _currentChildForm = null;
+        public Host( ClientNetworkService networkService,AuthResponse thongTinHost)
+        {
+            InitializeComponent();
+
+            _networkService = networkService;
+            _thongTinHost = thongTinHost;
+
+            Text = $"QuizLive - Host: {_thongTinHost.FullName}";
+        }
+
+        public Host()
+        {
+            InitializeComponent();
+        }
+
+        private void pictureBox1_Click(object sender, EventArgs e)
+        {
+
+        }
+
+
+
+        private void Form_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void labelName_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void guna2CustomGradientPanel2_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void guna2Panel2_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void flowLayoutPanel1_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void guna2CustomGradientPanel1_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void panel1_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void QuanLyPlayerBtn_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void panelContent_Paint(object sender, PaintEventArgs e)
+        {
+                
+        }
+
+        private void MoForm(Form childForm)
+        {
+            if (_currentChildForm != null)
+            {
+                _currentChildForm.Close();
+            }
+            _currentChildForm = childForm;
+            childForm.TopLevel = false;
+            childForm.FormBorderStyle = FormBorderStyle.None;
+            childForm.Dock = DockStyle.Fill;
+
+            panelContent.Controls.Clear();
+            panelContent.Controls.Add(childForm);
+            childForm.Show();
+        }
+
+        private void RankingBtn_Click(object sender, EventArgs e)
+        {   
+
+        }
+
+
+        private void TaoPhongBtn_Click(object sender, EventArgs e)
+        {
+            FrmQuizSetEditor frmEditor =
+                new FrmQuizSetEditor(_networkService);
+
+            MoForm(frmEditor);
+        }
+
+        private async void BtnDanhSach_Click(object sender, EventArgs e)
+        {
+            BtnDanhSach.Enabled = false;
+
+            try
+            {
+                
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.GetMyQuizSetsRequest,
+                    Data = ProtocolJson.ToElement(new { })
+                };
+
+                
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.GetMyQuizSetsResponse
+                    );
+
+                
+                if (response.Type == MessageTypes.Error)
+                {
+                    AuthResponse? loi =
+                        ProtocolJson.ReadData<AuthResponse>(
+                            response.Data
+                        );
+
+                    MessageBox.Show(
+                        loi?.Message ?? "Khong the tai danh sach bo cau hoi."
+                    );
+
+                    return;
+                }
+
+                
+                if (response.Type != MessageTypes.GetMyQuizSetsResponse)
+                {
+                    MessageBox.Show("Phan hoi tu Server khong hop le!");
+                    return;
+                }
+
+                List<QuizSetSummary>? danhSachSQL = ProtocolJson.ReadData<List<QuizSetSummary>>(response.Data);
+
+                if (danhSachSQL == null)
+                {
+                    MessageBox.Show("Khong doc duoc danh sach bo cau hoi!");
+                    return;
+                }
+
+                
+                List<BoCauHoiQuiz> danhSachHienThi = new();
+
+                foreach (QuizSetSummary item in danhSachSQL)
+                {
+                    BoCauHoiQuiz boDe = new BoCauHoiQuiz
+                    {
+                        QuizId = item.QuizSetId,
+
+                        RoomName = item.Title,
+
+                        MoTa = item.Description ?? "",
+
+                        MaPin = "",
+
+                        MaxPlayer = 0,
+
+                        CurrentPlayer = 0,
+
+                        state = "Saved",
+
+                        listCauHoi = new List<ChiTietCauHoi>()
+                    };
+
+                    danhSachHienThi.Add(boDe);
+                }
+
+                
+                FrmDanhSachPhong danhsach = new FrmDanhSachPhong(danhSachHienThi, _networkService);
+
+                danhsach.Show(this);
+
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Loi khi tai danh sach bo cau hoi:\n" + ex.Message,
+                    "Loi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                BtnDanhSach.Enabled = true;
+            }
+        }
+    }
+
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Services\ClientNetworkService.cs ===
+
+using QUIZLIVE.shared.Messages;
+
+using System.Collections.Concurrent;
+using System.IO;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace QUIZLIVE.client.Services
+{
+    public class ClientNetworkService : IAsyncDisposable
+    {
+        private TcpClient? _client;
+        private StreamReader? _reader;
+        private StreamWriter? _writer;
+
+        private CancellationTokenSource? _receiveCts;
+        private Task? _receiveTask;
+
+        private readonly SemaphoreSlim _sendLock = new(1, 1);
+
+        private readonly ConcurrentDictionary<
+            string,
+            TaskCompletionSource<NetworkMessage>
+        > _pendingRequests = new();
+
+        public event Action<NetworkMessage>? MessageReceived;
+
+        public async Task ConnectAsync(string ip, int port)
+        {
+            if (_client != null)
+                throw new InvalidOperationException(
+                    "Client da ket noi Server.");
+
+            TcpClient client = new TcpClient();
+
+            try
+            {
+                await client.ConnectAsync(ip, port);
+
+                NetworkStream stream = client.GetStream();
+
+                _reader = new StreamReader(
+                    stream,
+                    Encoding.UTF8,
+                    false,
+                    1024,
+                    true);
+
+                _writer = new StreamWriter(
+                    stream,
+                    new UTF8Encoding(false),
+                    1024,
+                    true)
+                {
+                    AutoFlush = true
+                };
+
+                _client = client;
+
+                _receiveCts = new CancellationTokenSource();
+
+                _receiveTask = ReceiveLoopAsync(_receiveCts);
+            }
+            catch
+            {
+                client.Dispose();
+                _reader?.Dispose();
+                _writer?.Dispose();
+
+                _reader = null;
+                _writer = null;
+
+                throw;
+            }
+        }
+
+        public async Task<NetworkMessage> SendRequestAsync(
+            NetworkMessage request,
+            string expectedResponseType,
+            CancellationToken cancellationToken = default)
+        {
+            if (_client == null || _writer == null)
+                throw new InvalidOperationException(
+                    "Client chua ket noi Server.");
+
+            if (string.IsNullOrWhiteSpace(request.RequestId))
+                request.RequestId = Guid.NewGuid().ToString("N");
+
+            var completion =
+                new TaskCompletionSource<NetworkMessage>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+
+            if (!_pendingRequests.TryAdd(
+                request.RequestId,
+                completion))
+            {
+                throw new InvalidOperationException(
+                    "RequestId bi trung lap.");
+            }
+
+            try
+            {
+                await _sendLock.WaitAsync(cancellationToken);
+
+                try
+                {
+                    if (_writer == null)
+                        throw new IOException(
+                            "Ket noi Server khong con ton tai.");
+
+                    string json = ProtocolJson.Serialize(request);
+
+                    await _writer.WriteLineAsync(json);
+                }
+                finally
+                {
+                    _sendLock.Release();
+                }
+
+                NetworkMessage response =
+                    await completion.Task.WaitAsync(
+                        TimeSpan.FromSeconds(20),
+                        cancellationToken);
+
+                if (response.Type != expectedResponseType &&
+                    response.Type != MessageTypes.Error)
+                {
+                    throw new InvalidDataException(
+                        "Loai phan hoi khong dung mong doi.");
+                }
+
+                return response;
+            }
+            catch
+            {
+                _pendingRequests.TryRemove(
+                    request.RequestId,
+                    out _);
+
+                throw;
+            }
+        }
+
+        private async Task ReceiveLoopAsync(
+            CancellationTokenSource receiveCts)
+        {
+            Exception? disconnectReason = null;
+
+            try
+            {
+                while (!receiveCts.IsCancellationRequested)
+                {
+                    if (_reader == null)
+                        break;
+
+                    string? json = await _reader.ReadLineAsync();
+
+                    if (json == null)
+                    {
+                        disconnectReason = new IOException(
+                            "Server da dong ket noi.");
+
+                        break;
+                    }
+
+                    NetworkMessage? message =
+                        ProtocolJson.Deserialize<NetworkMessage>(json);
+
+                    if (message == null)
+                        continue;
+
+                    if (!string.IsNullOrWhiteSpace(message.RequestId) &&
+                        _pendingRequests.TryRemove(
+                            message.RequestId,
+                            out var completion))
+                    {
+                        completion.TrySetResult(message);
+                    }
+                    else
+                    {
+                        MessageReceived?.Invoke(message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!receiveCts.IsCancellationRequested)
+                    disconnectReason = ex;
+            }
+            finally
+            {
+                Exception reason = disconnectReason ??
+                    new IOException("Ket noi den Server da dong.");
+
+                foreach (var item in _pendingRequests)
+                {
+                    if (_pendingRequests.TryRemove(
+                        item.Key,
+                        out var completion))
+                    {
+                        completion.TrySetException(reason);
+                    }
+                }
+
+                if (ReferenceEquals(_receiveCts, receiveCts))
+                {
+                    CloseConnectionResources();
+
+                    _receiveCts = null;
+                    _receiveTask = null;
+                }
+
+                receiveCts.Dispose();
+            }
+        }
+
+        private void CloseConnectionResources()
+        {
+            _writer?.Dispose();
+            _reader?.Dispose();
+            _client?.Close();
+
+            _writer = null;
+            _reader = null;
+            _client = null;
+        }
+
+        public async Task DisconnectAsync()
+        {
+            CancellationTokenSource? cts = _receiveCts;
+
+            if (cts != null)
+            {
+                try
+                {
+                    cts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+
+                _client?.Close();
+
+                if (_receiveTask != null)
+                {
+                    try
+                    {
+                        await _receiveTask;
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            CloseConnectionResources();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await DisconnectAsync();
+
+            _sendLock.Dispose();
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.client\Program.cs ===
+namespace QUIZLIVE.client
+{
+    internal static class Program
+    {
+        /// <summary>
+        ///  The main entry point for the application.
+        /// </summary>
+        [STAThread]
+        static void Main()
+        {
+            // To customize application configuration such as set high DPI settings or default font,
+            // see https://aka.ms/applicationconfiguration.
+            ApplicationConfiguration.Initialize();
+            Application.Run(new Forms.FrmSelectRole());
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Database\DatabaseConnection.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Microsoft.Data.SqlClient;
+
+namespace QUIZLIVE.server.Database
+{
+    public static class DatabaseConnection
+    {
+        private static readonly string connectionString = @"Server=laptop-x\SQL2025LAB;    
+              Database=QuizLiveDB_New;
+              Integrated Security=True;
+              Encrypt=True;
+              TrustServerCertificate=True;";
+        public static SqlConnection GetConnection()
+        {
+            return new SqlConnection(connectionString);
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Forms\Frmserver.cs ===
+
+using QUIZLIVE.server.Database;
+using QUIZLIVE.server.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading.Tasks;
+using QUIZLIVE.server.Repositories;
+using QUIZLIVE.shared.BoCauHoi;
+
+namespace QUIZLIVE.server
+{
+    public partial class Frmserver : Form
+    {
+        private TcpListener? server;
+        private bool isClosing = false;
+
+        private readonly AuthService authService = new AuthService();
+        private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
+
+        public Frmserver()
+        {
+            InitializeComponent();
+        }
+
+        private async void btnStartServer_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                server = new TcpListener(IPAddress.Any, 5000);
+                server.Start();
+
+                WriteLog("Server dang lang nghe tren port 5000");
+
+                while (!isClosing)
+                {
+                    TcpClient client = await server.AcceptTcpClientAsync();
+
+                    WriteLog(
+                        "Co Client ket noi: " +
+                        client.Client.RemoteEndPoint
+                    );
+
+                    _ = HandleClientAsync(client);
+                }
+            }
+            catch (SocketException) when (isClosing)
+            {
+            }
+            catch (ObjectDisposedException) when (isClosing)
+            {
+            }
+            catch (Exception ex)
+            {
+                WriteLog("Loi Server: " + ex.Message);
+            }
+            finally
+            {
+                server?.Stop();
+                server = null;
+                WriteLog("Server da dung.");
+            }
+        }
+
+        private async Task HandleClientAsync(TcpClient client)
+        {
+            string address = client.Client.RemoteEndPoint?.ToString() ?? "Unknown";
+            int? hostIdDangNhap = null;
+
+            try
+            {
+                using (client)
+                using (NetworkStream stream = client.GetStream())
+                using (StreamReader reader = new StreamReader(
+                    stream, Encoding.UTF8, false, 1024, true))
+                using (StreamWriter writer = new StreamWriter(
+                    stream, new UTF8Encoding(false), 1024, true))
+                {
+                    writer.AutoFlush = true;
+
+                    while (!isClosing)
+                    {
+                        string? line = await reader.ReadLineAsync();
+
+                        if (line == null)
+                            break;
+
+                        try
+                        {
+                            NetworkMessage? request =
+                                ProtocolJson.Deserialize<NetworkMessage>(line);
+
+                            if (request == null)
+                                continue;
+
+                            WriteLog("Nhan yeu cau: " + request.Type);
+
+                            NetworkMessage response = ProcessRequest(request, ref hostIdDangNhap);
+
+
+                            string json =
+                                ProtocolJson.Serialize(response);
+
+                            await writer.WriteLineAsync(json);
+                        }
+                        catch (Exception ex)
+                        {
+                            WriteLog("Loi xu ly du lieu: " + ex.Message);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!isClosing)
+                    WriteLog("Loi Client: " + ex.Message);
+            }
+            finally
+            {
+                WriteLog("Client ngat ket noi: " + address);
+            }
+        }
+
+        private NetworkMessage ProcessRequest(NetworkMessage request, ref int? hostIdDangNhap)
+        {
+            object result;
+            string responseType = "ERROR";
+
+            try
+            {
+                switch (request.Type)
+                {
+                    case MessageTypes.GetMyQuizSetsRequest:
+                        {
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                responseType = MessageTypes.Error;
+
+                                result = new AuthResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+
+
+                            List<QuizSetSummary> danhSach =
+                                quizSetRepository.GetQuizSetsByHost(
+                                    hostIdDangNhap.Value
+                                );
+
+                            responseType = MessageTypes.GetMyQuizSetsResponse;
+
+                            result = danhSach;
+
+                            WriteLog(
+                                $"HostId = {hostIdDangNhap.Value} " +
+                                $"da tai {danhSach.Count} bo cau hoi."
+                            );
+
+                            break;
+                        }
+                    case MessageTypes.GetMyDetailQuestionRequest:
+                        {
+                            responseType = MessageTypes.GetMyDetailQuestionResponse;
+
+                            GetMyDetailQuestionRequest data = ProtocolJson.ReadData<GetMyDetailQuestionRequest>(request.Data);
+                            if (data == null || data.GetQuizID <= 0)
+                            {
+                                GetMyDetailQuestionResponse response = new GetMyDetailQuestionResponse();
+                                response.Message = "Lá»—i mÃ£ bá»™ cÃ¢u há»i ! ";
+                                response.Success = false;
+
+                            }
+                            List<ChiTietCauHoi> listCauHoi = quizSetRepository.LayChiTietCauHoi(data.GetQuizID);
+                            result = new GetMyDetailQuestionResponse()
+                            {
+                                Message = "Láº¥y chi tiáº¿t cÃ¢u há»i thÃ nh cÃ´ng ! ",
+                                Success = true, 
+                                Questions = listCauHoi
+                            };
+                            WriteLog($"HostId = {hostIdDangNhap} da tai {listCauHoi.Count} cau hoi cho QuizSetId = {data.GetQuizID}");
+                            break;
+                        }
+                    case MessageTypes.CreateQuizSetRequest:
+                        {
+                            responseType = MessageTypes.CreateQuizSetResponse;
+
+
+                            CreateQuizSetRequest? data =
+                                ProtocolJson.ReadData<CreateQuizSetRequest>(
+                                    request.Data
+                                );
+
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+
+
+                            if (data == null ||
+                                string.IsNullOrWhiteSpace(data.Title))
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Ten bo cau hoi khong duoc de trong."
+                                };
+
+                                break;
+                            }
+
+                            string tenBoCauHoi = data.Title.Trim();
+
+                            string? moTa = string.IsNullOrWhiteSpace(data.Description)
+                                ? null
+                                : data.Description.Trim();
+
+                            if (tenBoCauHoi.Length > 100 ||
+                                (moTa != null && moTa.Length > 500))
+                            {
+                                result = new CreateQuizSetResponse
+                                {
+                                    Success = false,
+                                    Message = "Thong tin vuot qua do dai cho phep."
+                                };
+
+                                break;
+                            }
+
+
+                            int quizSetId = quizSetRepository.CreateQuizSet(
+                                hostIdDangNhap.Value,
+                                tenBoCauHoi,
+                                moTa
+                            );
+
+                            quizSetRepository.AddChiTietCauHoi(quizSetId, data.CauHoi);
+
+
+                            result = new CreateQuizSetResponse
+                            {
+                                Success = true,
+                                Message = "Tao bo cau hoi thanh cong.",
+                                QuizSetId = quizSetId
+                            };
+
+                            WriteLog(
+                                $"Tao bo cau hoi thanh cong. " +
+                                $"HostId = {hostIdDangNhap}, QuizSetId = {quizSetId}"
+                            );
+
+                            break;
+                        }
+
+                    case MessageTypes.AddQuestionsRequest:
+                        {
+                            responseType = MessageTypes.AddQuestionsResponse;
+
+                            AddQuestionsRequest? data = ProtocolJson.ReadData<AddQuestionsRequest>(request.Data);
+
+                            if (data == null || data.QuizSetId <= 0 || data.Questions == null )
+                            {
+                                result = new AddQuestionsResponse
+                                {
+                                    Success = false,
+                                    Message = "Danh sach cau hoi hoac QuizSetId khong hop le."
+                                };
+                                break;
+                            }
+                            quizSetRepository.AddChiTietCauHoi(data.QuizSetId, data.Questions);
+
+                            result = new AddQuestionsResponse
+                            {
+                                Success = true,
+                                Message = "Luu chi tiet cau hoi thanh cong."
+                            };
+
+                            WriteLog($"Da luu {data.Questions.Count} cau hoi vao QuizSetId = {data.QuizSetId}");
+                            break;
+                        }
+                
+
+                    case "REGISTER_REQUEST":
+                        {
+                            RegisterRequest? data =
+                                ProtocolJson.ReadData<RegisterRequest>(
+                                    request.Data
+                                );
+
+                            responseType = "REGISTER_RESPONSE";
+
+                            result = data == null
+                                ? new AuthResponse
+                                {
+                                    Success = false,
+                                    Message = "Du lieu dang ky khong hop le."
+                                }
+                                : authService.Register(data);
+
+                            break;
+                        }
+
+                    case "LOGIN_REQUEST":
+                        {
+                            LoginRequest? data =
+                                ProtocolJson.ReadData<LoginRequest>(
+                                    request.Data
+                                );
+
+
+                            hostIdDangNhap = null;
+
+
+                            responseType = "LOGIN_RESPONSE";
+
+
+                            AuthResponse authResult = data == null
+                                ? new AuthResponse
+                                {
+                                    Success = false,
+                                    Message = "Du lieu dang nhap khong hop le."
+                                }
+                                : authService.Login(data);
+
+
+                            result = authResult;
+
+
+                            if (authResult.Success && authResult.HostId.HasValue)
+                            {
+                                hostIdDangNhap = authResult.HostId.Value;
+
+                                WriteLog(
+                                    $"Host dang nhap thanh cong. HostId = {hostIdDangNhap}"
+                                );
+                            }
+
+                            break;
+                        }
+
+                    default:
+                        {
+                            responseType = "ERROR";
+
+                            result = new AuthResponse
+                            {
+                                Success = false,
+                                Message = "Yeu cau khong hop le."
+                            };
+
+                            break;
+                        }
+                }
+            }
+            catch (Exception ex)
+            {
+                WriteLog("Loi nghiep vu: " + ex.ToString());
+
+                if (request.Type == MessageTypes.CreateQuizSetRequest)
+                {
+                    responseType = MessageTypes.CreateQuizSetResponse;
+
+                    result = new CreateQuizSetResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the tao bo cau hoi."
+                    };
+                }
+                else if (request.Type == MessageTypes.GetMyQuizSetsRequest)
+                {
+                    responseType = MessageTypes.Error;
+
+                    result = new AuthResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the lay danh sach bo cau hoi."
+                    };
+                }
+
+                else if (request.Type == MessageTypes.AddQuestionsRequest)
+                {
+                    result = new AddQuestionsResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the tao bo chi tiet cau hoi ! "
+                    };
+                }
+                else
+                {
+                    responseType = request.Type switch
+                    {
+                        MessageTypes.RegisterRequest =>
+                            MessageTypes.RegisterResponse,
+
+                        MessageTypes.LoginRequest =>
+                            MessageTypes.LoginResponse,
+
+                        _ => MessageTypes.Error
+                    };
+
+                    result = new AuthResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the xu ly yeu cau."
+                    };
+                }
+            }
+
+            return new NetworkMessage
+            {
+                Type = responseType,
+                RequestId = request.RequestId,
+                Data = ProtocolJson.ToElement(result)
+            };
+        }
+
+        private void WriteLog(string message)
+        {
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => WriteLog(message)));
+                return;
+            }
+
+            txtlog.AppendText(
+                "[" + DateTime.Now.ToString("HH:mm:ss") + "] " +
+                message + Environment.NewLine
+            );
+        }
+
+        private void btnTestDatabase_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                using var connection =
+                    DatabaseConnection.GetConnection();
+
+                connection.Open();
+
+                MessageBox.Show(
+                    "Ket noi SQL Server thanh cong!\n" +
+                    "Server: " + connection.DataSource + "\n" +
+                    "Database: " + connection.Database,
+                    "Thong bao",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Ket noi that bai!\n" + ex.Message,
+                    "Loi SQL",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            isClosing = true;
+            server?.Stop();
+
+            base.OnFormClosing(e);
+        }
+
+        private void Frmserver_Load(object sender, EventArgs e)
+        {
+
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Models\HostAccount.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.server.Models
+{
+    public class HostAccount
+    {
+        public int HostId { get; set; }
+        public string Username { get; set; } = "";
+        public string FullName { get; set; } = "";
+        public string PasswordHash { get; set; } = "";
+        public string PasswordSalt { get; set; } = "";
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Repositories\HostRepository.cs ===
+using System.Data;
+using Microsoft.Data.SqlClient;
+using QUIZLIVE.server.Database;
+using QUIZLIVE.server.Models;
+namespace QUIZLIVE.server.Repositories
+{
+    public class HostRepository
+    {
+        public bool UsernameExists(string username)
+        {
+            string sql = @"
+                SELECT COUNT(1)
+                FROM dbo.Hosts
+                WHERE Username = @Username";
+
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
+
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
+
+            command.Parameters.Add(
+                "@Username",
+                SqlDbType.VarChar,
+                50
+            ).Value = username;
+
+            connection.Open();
+
+            int count = Convert.ToInt32(command.ExecuteScalar());
+
+            return count > 0;
+        }
+        public bool RegisterHost(HostAccount host)
+        {
+            string sql = @"
+        INSERT INTO dbo.Hosts
+        (
+            Username,
+            PasswordHash,
+            PasswordSalt,
+            FullName
+        )
+        VALUES
+        (
+            @Username,
+            @PasswordHash,
+            @PasswordSalt,
+            @FullName
+        )";
+
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
+
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
+
+            command.Parameters.Add(
+                "@Username", System.Data.SqlDbType.VarChar, 50
+            ).Value = host.Username;
+
+            command.Parameters.Add(
+                "@PasswordHash", System.Data.SqlDbType.VarChar, 64
+            ).Value = host.PasswordHash;
+
+            command.Parameters.Add(
+                "@PasswordSalt", System.Data.SqlDbType.VarChar, 64
+            ).Value = host.PasswordSalt;
+
+            command.Parameters.Add(
+                "@FullName", System.Data.SqlDbType.NVarChar, 100
+            ).Value = host.FullName;
+
+            connection.Open();
+
+            int result = command.ExecuteNonQuery();
+
+            return result == 1;
+        }
+        public HostAccount? GetHostByUsername(string username)
+        {
+            string sql = @"
+        SELECT
+            HostId,
+            Username,
+            FullName,
+            PasswordHash,
+            PasswordSalt
+        FROM dbo.Hosts
+        WHERE Username = @Username";
+
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
+
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
+
+            command.Parameters.Add(
+                "@Username",
+                SqlDbType.VarChar,
+                50
+            ).Value = username;
+
+            connection.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+
+            if (!reader.Read())
+                return null;
+
+            HostAccount host = new HostAccount
+            {
+                HostId = reader.GetInt32(0),
+                Username = reader.GetString(1),
+                FullName = reader.GetString(2),
+                PasswordHash = reader.GetString(3),
+                PasswordSalt = reader.GetString(4)
+            };
+
+            return host;
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Repositories\QuizSetRepository.cs ===
+
+using Microsoft.Data.SqlClient;
+using System.Data;
+using QUIZLIVE.server.Database;
+using QUIZLIVE.shared.Messages;
+using System.Collections.Generic;
+using QUIZLIVE.shared.BoCauHoi;
+namespace QUIZLIVE.server.Repositories
+{
+    public class QuizSetRepository
+    {
+        public int CreateQuizSet( int hostId, string title, string? description)
+        {
+            string sql = @"
+                INSERT INTO dbo.QuizSets
+                (
+                    HostId,
+                    Title,
+                    Description
+                )
+                VALUES
+                (
+                    @HostId,
+                    @Title,
+                    @Description
+                );
+
+                SELECT CAST(SCOPE_IDENTITY() AS INT);
+            ";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@HostId", SqlDbType.Int).Value = hostId;
+
+            command.Parameters.Add(
+                "@Title",
+                SqlDbType.NVarChar,
+                100
+            ).Value = title;
+
+            command.Parameters.Add(
+                "@Description",
+                SqlDbType.NVarChar,
+                500
+            ).Value = string.IsNullOrWhiteSpace(description)
+                ? DBNull.Value
+                : description;
+
+            connection.Open();
+
+            int quizSetId = Convert.ToInt32(command.ExecuteScalar());
+
+            return quizSetId;
+        }
+        public List<QuizSetSummary> GetQuizSetsByHost(int hostId)
+        {
+            string sql = @"
+        SELECT
+            QuizSetId,
+            Title,
+            Description,
+            CreateAT AS CreatedAt
+        FROM dbo.QuizSets
+        WHERE HostId = @HostId
+        ORDER BY CreateAT DESC;
+    ";
+
+            List<QuizSetSummary> danhSach = new();
+
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
+
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
+
+            command.Parameters.Add(
+                "@HostId",
+                SqlDbType.Int
+            ).Value = hostId;
+
+            connection.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                danhSach.Add(new QuizSetSummary
+                {
+                    QuizSetId = reader.GetInt32(
+                        reader.GetOrdinal("QuizSetId")
+                    ),
+
+                    Title = reader.GetString(
+                        reader.GetOrdinal("Title")
+                    ),
+
+                    Description = reader.IsDBNull(
+                        reader.GetOrdinal("Description")
+                    )
+                        ? null
+                        : reader.GetString(
+                            reader.GetOrdinal("Description")
+                        ),
+
+                    CreatedAt = reader.GetDateTime(
+                        reader.GetOrdinal("CreatedAt")
+                    )
+                });
+            }
+
+            return danhSach;
+        }
+
+        public void AddChiTietCauHoi(int quizId, List<ChiTietCauHoi> listcauHoi)
+        { 
+            using SqlConnection connect = DatabaseConnection.GetConnection();
+            connect.Open();
+            using SqlTransaction transac = connect.BeginTransaction();
+
+            try
+            {
+                using (SqlCommand XoaCmd = new SqlCommand( "DELETE FROM dbo.Question WHERE QuizSetId = @QuizSetId;", connect, transac))
+                {
+                    XoaCmd.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizId;
+                    XoaCmd.ExecuteNonQuery();
+                }
+                string cmd = @"INSERT INTO dbo.Question ( QuizSetID, TenCauHoi , optionA , optionB , optionC , optionD , DapAn ) VALUES ( @QuizSetID , @TenCauHoi , @optionA , @optionB , @optionC , @optionD , @DapAn)";
+                foreach (var ques in listcauHoi)
+                {
+                    using SqlCommand command = new SqlCommand(cmd, connect, transac);
+                    command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizId;
+                    command.Parameters.Add("@TenCauHoi", SqlDbType.NVarChar, 500).Value = ques.CauHoi;
+                    command.Parameters.Add("@optionA", SqlDbType.NVarChar, 200).Value = ques.OptionA;
+                    command.Parameters.Add("@optionB", SqlDbType.NVarChar, 200).Value = ques.OptionB;
+                    command.Parameters.Add("@optionC", SqlDbType.NVarChar, 200).Value = ques.OptionC;
+                    command.Parameters.Add("@optionD", SqlDbType.NVarChar, 200).Value = ques.OptionD;
+                    command.Parameters.Add("DapAn", SqlDbType.NVarChar,200).Value = ques.DapAn;
+
+                    command.ExecuteNonQuery();
+
+                }
+                transac.Commit();
+            }
+            catch
+            {
+                transac.Rollback();
+                throw;
+            }
+        }
+
+        public List<ChiTietCauHoi> LayChiTietCauHoi ( int quizID)
+        {
+            string cmd = @"SELECT TenCauHoi, optionA, optionB, optionC, optionD, DapAn FROM dbo.Question WHERE QuizSetID = @quizID ORDER BY QuestionID ASC;";
+
+            List<ChiTietCauHoi> chitietCauHoi = new();
+            using SqlConnection connect = DatabaseConnection.GetConnection();
+            using SqlCommand command = new SqlCommand(cmd, connect);
+            command.Parameters.Add("@quizID", SqlDbType.Int).Value = quizID;
+            connect.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                chitietCauHoi.Add(new ChiTietCauHoi
+                {
+                    CauHoi = reader.GetString(reader.GetOrdinal("TenCauHoi")),
+                    OptionA = reader.GetString(reader.GetOrdinal("optionA")),
+                    OptionB = reader.GetString(reader.GetOrdinal("optionB")),
+                    OptionC = reader.GetString(reader.GetOrdinal("optionC")),
+                    OptionD = reader.GetString(reader.GetOrdinal("optionD")),
+                    DapAn = reader.GetString(reader.GetOrdinal("DapAn")),
+
+                });
+            }
+            return chitietCauHoi;
+
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Services\AuthService.cs ===
+using QUIZLIVE.server.Models;
+using QUIZLIVE.server.Repositories;
+using QUIZLIVE.server.Services;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Auth;
+using QUIZLIVE.shared.Messages;
+
+namespace QUIZLIVE.server.Services
+{
+    public class AuthService
+    {
+        private readonly HostRepository repository =
+            new HostRepository();
+
+        public AuthResponse Register(RegisterRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.FullName) ||
+                string.IsNullOrWhiteSpace(request.Username) ||
+                string.IsNullOrEmpty(request.Password))
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Vui long nhap day du thong tin."
+                };
+            }
+
+            string username = request.Username.Trim();
+            string fullName = request.FullName.Trim();
+
+            if (username.Length > 50 || fullName.Length > 100)
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Thong tin vuot qua do dai cho phep."
+                };
+            }
+
+            if (repository.UsernameExists(username))
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Username da ton tai."
+                };
+            }
+
+            var passwordData =
+                PasswordHasher.CreateHash(request.Password);
+
+            HostAccount host = new HostAccount
+            {
+                Username = username,
+                FullName = fullName,
+                PasswordHash = passwordData.Hash,
+                PasswordSalt = passwordData.Salt
+            };
+
+            bool result = repository.RegisterHost(host);
+
+            return new AuthResponse
+            {
+                Success = result,
+                Message = result
+                    ? "Dang ky thanh cong."
+                    : "Dang ky that bai."
+            };
+        }
+        public AuthResponse Login(LoginRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Username) ||
+                string.IsNullOrEmpty(request.Password))
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Vui long nhap day du thong tin."
+                };
+            }
+
+            string username = request.Username.Trim();
+
+            HostAccount? host =
+                repository.GetHostByUsername(username);
+
+            if (host == null)
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Tai khoan hoac mat khau khong dung."
+                };
+            }
+
+            bool passwordValid = PasswordHasher.VerifyPassword(
+                request.Password,
+                host.PasswordHash,
+                host.PasswordSalt
+            );
+
+            if (!passwordValid)
+            {
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "Tai khoan hoac mat khau khong dung."
+                };
+            }
+
+            return new AuthResponse
+            {
+                Success = true,
+                Message = "Dang nhap thanh cong.",
+                HostId = host.HostId,
+                FullName = host.FullName
+            };
+
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Services\PasswordHasher.cs ===
+using System.Security.Cryptography;
+using System.Text;
+
+namespace QUIZLIVE.server.Services
+{
+    public static class PasswordHasher
+    {
+        private const int SaltSize = 16;
+
+        public static (string Hash, string Salt) CreateHash(string password)
+        {
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+
+            byte[] input = new byte[salt.Length + passwordBytes.Length];
+
+            Buffer.BlockCopy(salt, 0, input, 0, salt.Length);
+            Buffer.BlockCopy(passwordBytes, 0, input, salt.Length, passwordBytes.Length);
+
+            byte[] hash = SHA256.HashData(input);
+
+            return (
+                Convert.ToHexString(hash),
+                Convert.ToBase64String(salt)
+            );
+        }
+
+        public static bool VerifyPassword(
+            string password,
+            string storedHash,
+            string storedSalt)
+        {
+            try
+            {
+                byte[] salt = Convert.FromBase64String(storedSalt);
+                byte[] expectedHash = Convert.FromHexString(storedHash);
+
+                if (salt.Length != SaltSize || expectedHash.Length != 32)
+                    return false;
+
+                byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+                byte[] input = new byte[salt.Length + passwordBytes.Length];
+
+                Buffer.BlockCopy(salt, 0, input, 0, salt.Length);
+                Buffer.BlockCopy(passwordBytes, 0, input, salt.Length, passwordBytes.Length);
+
+                byte[] actualHash = SHA256.HashData(input);
+
+                return CryptographicOperations.FixedTimeEquals(
+                    actualHash,
+                    expectedHash
+                );
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.server\Program.cs ===
+namespace QUIZLIVE.server
+{
+    internal static class Program
+    {
+        /// <summary>
+        ///  The main entry point for the application.
+        /// </summary>
+        [STAThread]
+        static void Main()
+        {
+            // To customize application configuration such as set high DPI settings or default font,
+            // see https://aka.ms/applicationconfiguration.
+            ApplicationConfiguration.Initialize();
+            Application.Run(new Frmserver());
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Auth\AuthResponse.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Auth
+{
+    public class AuthResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = "";
+        public int? HostId { get; set; }
+        public string? FullName { get; set; }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Auth\RegisterRequest.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Auth
+{
+    public class RegisterRequest
+    {
+        public string FullName { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\BoCauHoi\BoCauHoiQuiz.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.BoCauHoi
+{
+    public class BoCauHoiQuiz
+    {
+        public List<ChiTietCauHoi> listCauHoi { get; set; } = new List<ChiTietCauHoi>();
+
+        public int QuizId { get; set; }
+
+        public string RoomName { get; set; } // Tên phòng 
+
+        public string MaPin { get; set; }
+
+        public string MoTa { get; set; }
+
+        public int MaxPlayer { get; set; }
+
+        public int CurrentPlayer { get; set; } = 0;
+
+        public string state { get; set;  }
+
+        public string SoNguoi => MaxPlayer > 0 ? $"{CurrentPlayer}/{MaxPlayer}" : "—";
+
+        public string trangthaiState => string.IsNullOrWhiteSpace(MaPin) ? "Đã lưu": (MaxPlayer > 0 && CurrentPlayer >= MaxPlayer  ? "Đã đầy"  : "● Trống");
+
+    }
+
+    public class ChiTietCauHoi
+    {
+        public string CauHoi { get; set; } // chi tiet cau hoi
+        public string OptionA { get; set; }
+        public string OptionB { get; set; }
+        public string OptionC { get; set; }
+        public string OptionD { get; set; }
+        public string DapAn { get; set; }
+        public int TimeLimit { get; set; }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\AddQuestionsRequest.cs ===
+using QUIZLIVE.shared.BoCauHoi;
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class AddQuestionsRequest
+    {
+        public int QuizSetId { get; set; }
+        public List<ChiTietCauHoi> Questions { get; set; } = new();
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\AddQuestionsResponse.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class AddQuestionsResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = "";
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\CreateQuizSetRequest.cs ===
+using QUIZLIVE.shared.BoCauHoi;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class CreateQuizSetRequest
+    {
+        public string Title { get; set; } = "";
+
+        public string? Description { get; set; }
+
+        public List<ChiTietCauHoi> CauHoi { get; set; } = new();
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\CreateQuizSetResponse.cs ===
+namespace QUIZLIVE.shared.Messages
+{
+    public class CreateQuizSetResponse
+    {
+        public bool Success { get; set; }
+
+        public string Message { get; set; } = "";
+
+        public int? QuizSetId { get; set; }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\GetMyDetailQuestionRequest.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class GetMyDetailQuestionRequest
+    {
+        public int GetQuizID { get; set; }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\GetMyDetailQuestionResponse.cs ===
+using QUIZLIVE.shared.BoCauHoi;
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class GetMyDetailQuestionResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = "";
+        public List<ChiTietCauHoi> Questions { get; set; } = new();
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\LoginRequest.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class LoginRequest
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\MessageTypes.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public static class MessageTypes
+    {
+        public const string RegisterRequest = "REGISTER_REQUEST";
+        public const string RegisterResponse = "REGISTER_RESPONSE";
+        public const string LoginRequest = "LOGIN_REQUEST";
+        public const string LoginResponse = "LOGIN_RESPONSE";
+        public const string Error = "ERROR";
+        public const string CreateQuizSetRequest =
+            "CREATE_QUIZ_SET_REQUEST";
+
+        public const string CreateQuizSetResponse =
+            "CREATE_QUIZ_SET_RESPONSE";
+        public const string GetMyQuizSetsRequest =
+    "GET_MY_QUIZ_SETS_REQUEST";
+
+        public const string GetMyQuizSetsResponse =
+            "GET_MY_QUIZ_SETS_RESPONSE";
+        public const string GetMyDetailQuestionRequest = "GET_QUIZ_DETAILS_REQUEST";
+        public const string GetMyDetailQuestionResponse = "GET_QUIZ_DETAILS_RESPONSE";
+        public const string AddQuestionsRequest = "ADD_QUESTIONS_REQUEST";
+        public const string AddQuestionsResponse = "ADD_QUESTIONS_RESPONSE";
+
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\NetworkMessage.cs ===
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.Json;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class NetworkMessage
+    {
+        public string Type { get; set; } = "";
+        public string? RequestId { get; set; }
+        public JsonElement Data { get; set; }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\ProtocolJson.cs ===
+
+using System.Text.Json;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public static class ProtocolJson
+    {
+        public static readonly JsonSerializerOptions Options =
+            new(JsonSerializerDefaults.Web);
+
+        public static string Serialize<T>(T value)
+        {
+            return JsonSerializer.Serialize(value, Options);
+        }
+
+        public static T? Deserialize<T>(string json)
+        {
+            return JsonSerializer.Deserialize<T>(json, Options);
+        }
+
+        public static JsonElement ToElement<T>(T value)
+        {
+            return JsonSerializer.SerializeToElement(value, Options);
+        }
+
+        public static T? ReadData<T>(JsonElement data)
+        {
+            return data.Deserialize<T>(Options);
+        }
+    }
+}
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\QUIZLIVE.shared\Messages\QuizSetSummary.cs ===
+using System;
+
+namespace QUIZLIVE.shared.Messages
+{
+    public class QuizSetSummary
+    {
+        public int QuizSetId { get; set; }
+
+        public string Title { get; set; } = "";
+
+        public string? Description { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+}   
+
+=== C:\UIT 2025-2029\2026.1\network programming\Project\QUIZLIVE-NT106\database-QUIZLIVE.sql ===
+CREATE DATABASE QuizLiveDB_New;
+GO
+
+USE QuizLiveDB_New;
+GO
+
+SELECT DB_NAME() AS CurrentDatabase;
+
+USE QuizLiveDB_New;
+GO
+
+CREATE TABLE dbo.Hosts
+(
+    HostId INT IDENTITY(1,1) PRIMARY KEY,
+
+    Username VARCHAR(50) NOT NULL UNIQUE,
+
+    PasswordHash VARCHAR(64) NOT NULL,
+
+    PasswordSalt VARCHAR(64) NOT NULL,
+
+    FullName NVARCHAR(100) NOT NULL,
+
+    CreatedAt DATETIME2 NOT NULL
+        DEFAULT SYSDATETIME()
+);
+GO
+CREATE TABLE dbo.QuizSets
+(
+    QuizSetId INT IDENTITY(1,1) PRIMARY KEY,
+
+    HostId INT NOT NULL,
+
+    Title NVARCHAR(100) NOT NULL,
+
+    Description NVARCHAR(500) NULL,
+
+    CreatedAt DATETIME2 NOT NULL
+        DEFAULT SYSDATETIME(),
+
+    CONSTRAINT FK_QuizSets_Hosts
+        FOREIGN KEY (HostId)
+        REFERENCES dbo.Hosts(HostId)
+);
+GO
+
+CREATE TABLE dbo.Question
+(
+    QuestionId INT IDENTITY(1,1) PRIMARY KEY,
+    QuizSetId  INT NOT NULL,
+    TenCauHoi  NVARCHAR(500) NOT NULL,
+    optionA    NVARCHAR(200) NOT NULL,
+    optionB    NVARCHAR(200) NOT NULL,
+    optionC    NVARCHAR(200) NOT NULL,
+    optionD    NVARCHAR(200) NOT NULL,
+    DapAn      NVARCHAR(200) NOT NULL,
+
+    CONSTRAINT FK_Question_QuizSets 
+        FOREIGN KEY (QuizSetId) REFERENCES dbo.QuizSets(QuizSetId)
+        ON DELETE CASCADE
+);
+GO
+

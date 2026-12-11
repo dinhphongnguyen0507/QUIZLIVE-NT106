@@ -72,6 +72,7 @@ namespace QUIZLIVE.client.Forms
                 DataPropertyName = "trangthaiState"
             });
 
+            OptionStart();
             OptionManage();
         }
 
@@ -83,7 +84,19 @@ namespace QUIZLIVE.client.Forms
                 dgvDanhSachPhong.DataSource = new List<BoCauHoiQuiz>(_danhSachPhong);
             }
         }
+        private void OptionStart()
+        {
+            var btnStart = new DataGridViewButtonColumn
+            {
+                Name = "ColumnStart",
+                HeaderText = "Bắt đầu",
+                Text = "Bắt đầu",
+                UseColumnTextForButtonValue = true,
+                Width = 100
+            };
 
+            dgvDanhSachPhong.Columns.Add(btnStart);
+        }
         private void OptionManage()
         {
             var btnManage = new DataGridViewButtonColumn
@@ -97,18 +110,41 @@ namespace QUIZLIVE.client.Forms
             dgvDanhSachPhong.Columns.Add(btnManage);
         }
 
+
         private async void dgvDanhSachPhong_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || dgvDanhSachPhong.Columns[e.ColumnIndex].Name != "ColumnManage")
+            // Kiểm tra người dùng có bấm vào một dòng hợp lệ không
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
                 return;
 
+            // Lấy tên cột vừa được bấm
+            string tenCot = dgvDanhSachPhong.Columns[e.ColumnIndex].Name;
+
+            // Lấy bộ câu hỏi của dòng được chọn
             var selectedRow = dgvDanhSachPhong.Rows[e.RowIndex].DataBoundItem as BoCauHoiQuiz;
+
             if (selectedRow == null)
+                return;
+
+            // TRƯỜNG HỢP 1: Bấm nút Bắt đầu
+            if (tenCot == "ColumnStart")
+            {
+                using (FrmHostWaitingRoom lobby = new FrmHostWaitingRoom(selectedRow))
+                {
+                    lobby.ShowDialog(this);
+                }
+
+                return;
+            }
+
+            // TRƯỜNG HỢP 2: Bấm nút Manage
+            if (tenCot != "ColumnManage")
                 return;
 
             if (_networkService != null && selectedRow.QuizId > 0)
             {
                 dgvDanhSachPhong.Enabled = false;
+
                 try
                 {
                     var req = new NetworkMessage
@@ -125,15 +161,20 @@ namespace QUIZLIVE.client.Forms
                         MessageTypes.GetMyDetailQuestionResponse
                     );
 
-                    var dataAfterResponse = ProtocolJson.ReadData<GetMyDetailQuestionResponse>(response.Data);
+                    var dataAfterResponse =
+                        ProtocolJson.ReadData<GetMyDetailQuestionResponse>(response.Data);
 
                     if (dataAfterResponse == null || !dataAfterResponse.Success)
                     {
-                        MessageBox.Show(dataAfterResponse?.Message ?? "Lỗi khi tải chi tiết câu hỏi từ server!");
+                        MessageBox.Show(
+                            dataAfterResponse?.Message ??
+                            "Lỗi khi tải chi tiết câu hỏi từ server!"
+                        );
                         return;
                     }
 
-                    selectedRow.listCauHoi = dataAfterResponse.Questions ?? new List<ChiTietCauHoi>();
+                    selectedRow.listCauHoi =
+                        dataAfterResponse.Questions ?? new List<ChiTietCauHoi>();
                 }
                 catch (IOException)
                 {
@@ -147,13 +188,13 @@ namespace QUIZLIVE.client.Forms
                 }
                 finally
                 {
-                 
                     if (!IsDisposed)
                         dgvDanhSachPhong.Enabled = true;
                 }
             }
 
-            using (FrmTaoCauHoi formManage = new FrmTaoCauHoi(selectedRow, _networkService))
+            using (FrmTaoCauHoi formManage =
+                new FrmTaoCauHoi(selectedRow, _networkService))
             {
                 if (formManage.ShowDialog() == DialogResult.OK)
                 {
@@ -161,5 +202,6 @@ namespace QUIZLIVE.client.Forms
                 }
             }
         }
+
     }
 }

@@ -56,20 +56,24 @@ namespace QUIZLIVE.server.Repositories
         }
         public List<QuizSetSummary> GetQuizSetsByHost(int hostId)
         {
-            string sql = @" SELECT
-                           QuizSetId,
-                           Title,
-                           Description,
-                           CreatedAT AS CreatedAt
-                           FROM dbo.QuizSets
-                           WHERE HostId = @HostId
-                           ORDER BY CreatedAt DESC;";
+            string sql = @"
+        SELECT
+            QuizSetId,
+            Title,
+            Description,
+            CreateAT AS CreatedAt
+        FROM dbo.QuizSets
+        WHERE HostId = @HostId
+        ORDER BY CreateAT DESC;
+    ";
 
             List<QuizSetSummary> danhSach = new();
 
-            using SqlConnection connection = DatabaseConnection.GetConnection();
+            using SqlConnection connection =
+                DatabaseConnection.GetConnection();
 
-            using SqlCommand command = new SqlCommand(sql, connection);
+            using SqlCommand command =
+                new SqlCommand(sql, connection);
 
             command.Parameters.Add(
                 "@HostId",
