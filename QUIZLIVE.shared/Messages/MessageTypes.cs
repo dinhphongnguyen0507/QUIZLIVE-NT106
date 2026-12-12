@@ -31,6 +31,7 @@ namespace QUIZLIVE.shared.Messages
         public const string StartGameRequest = "START_GAME_REQUEST";
         public const string StartGameResponse = "START_GAME_RESPONSE";
         public const string GameStarted = "GAME_STARTED";
+        public const string QuestionData = "QUESTION_DATA";
 
     }
 }

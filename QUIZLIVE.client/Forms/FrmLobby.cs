@@ -15,6 +15,10 @@ namespace QUIZLIVE.client.Forms
         private readonly ClientNetworkService? _networkService;
         private readonly int _roomId;
         private bool _leaveSent;
+        private FrmPlayerGame? _gameplayForm;
+        private QuestionMessage? _pendingQuestion;
+        private bool _gameStartedHandled;
+        private readonly object _questionLock = new();
 
         public FrmLobby() : this("Player", "------")
         {
@@ -79,14 +83,96 @@ namespace QUIZLIVE.client.Forms
                 if (IsDisposed || Disposing)
                     return;
 
-                if (InvokeRequired)
+                ScheduleOpenGameplay();
+                return;
+            }
+
+            if (message.Type == MessageTypes.QuestionData)
+            {
+                QuestionMessage? question =
+                    ProtocolJson.ReadData<QuestionMessage>(message.Data);
+
+                if (question == null || question.RoomId != _roomId)
+                    return;
+
+                FrmPlayerGame? activeGame;
+                lock (_questionLock)
                 {
-                    BeginInvoke(new Action(ShowGameStarted));
+                    _pendingQuestion = question;
+                    activeGame = _gameplayForm;
                 }
-                else
+
+                if (activeGame != null && !activeGame.IsDisposed)
                 {
-                    ShowGameStarted();
+                    activeGame.DisplayQuestion(question);
+                    return;
                 }
+
+                ScheduleOpenGameplay();
+            }
+        }
+
+        private void ScheduleOpenGameplay()
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            if (IsHandleCreated)
+            {
+                BeginInvoke(new Action(HandleGameStartedOnUiThread));
+            }
+            else
+            {
+                Shown += (_, _) => HandleGameStartedOnUiThread();
+            }
+        }
+
+        private void HandleGameStartedOnUiThread()
+        {
+            if (IsDisposed || Disposing || _gameStartedHandled)
+                return;
+
+            _gameStartedHandled = true;
+            ShowGameStarted();
+
+            QuestionMessage? initialQuestion;
+            lock (_questionLock)
+            {
+                initialQuestion = _pendingQuestion;
+                _pendingQuestion = null;
+            }
+
+            using FrmPlayerGame gameplayForm = new FrmPlayerGame(
+                _playerName,
+                _roomCode,
+                _roomId,
+                _networkService,
+                initialQuestion);
+
+            lock (_questionLock)
+            {
+                _gameplayForm = gameplayForm;
+                if (_pendingQuestion != null)
+                {
+                    gameplayForm.DisplayQuestion(_pendingQuestion);
+                    _pendingQuestion = null;
+                }
+            }
+
+            // Khong goi Hide(): FrmLobby dang mo bang ShowDialog,
+            // an no di se lam form dong va gui nham LEAVE_ROOM_REQUEST
+            try
+            {
+                gameplayForm.ShowDialog(this);
+            }
+            finally
+            {
+                lock (_questionLock)
+                {
+                    _gameplayForm = null;
+                }
+                if (!IsDisposed)
+                    Close();
             }
         }
 
@@ -126,7 +212,7 @@ namespace QUIZLIVE.client.Forms
             flpPlayers.SuspendLayout();
             try
             {
-                
+
                 while (flpPlayers.Controls.Count > 0)
                     flpPlayers.Controls[0].Dispose();
 
@@ -137,7 +223,7 @@ namespace QUIZLIVE.client.Forms
                         continue;
 
                     count++;
-                   
+
                     Label card = new Label
                     {
                         Text = $"{count:00}   {player.Trim()}",
@@ -178,7 +264,7 @@ namespace QUIZLIVE.client.Forms
             }
         }
 
-        
+
 
         private void btnExit_Click(object? sender, EventArgs e)
         {
@@ -220,6 +306,11 @@ namespace QUIZLIVE.client.Forms
             {
                 // Bo qua loi neu ket noi da ngat
             }
+        }
+
+        private void lblLobbyTitle_Click(object sender, EventArgs e)
+        {
+
         }
     }
 }

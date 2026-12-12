@@ -53,6 +53,8 @@ namespace QUIZLIVE.server.Services
             public int RoomId { get; init; }
             public ClientConnection? HostConnection { get; set; }
             public List<PlayerSession> Players { get; } = new();
+            public List<QuestionMessage> Questions { get; set; } = new();
+            public int CurrentQuestionIndex { get; set; } = -1;
         }
 
         private readonly object _lock = new();
@@ -238,7 +240,61 @@ namespace QUIZLIVE.server.Services
             }
         }
 
+        public QuestionMessage? InitializeRoomQuestions(
+            int roomId,
+            List<QuestionMessage> questions)
+        {
+            lock (_lock)
+            {
+                RoomSession room = GetOrCreateRoom(roomId);
+                room.Questions = new List<QuestionMessage>(questions);
+                room.CurrentQuestionIndex = room.Questions.Count > 0 ? 0 : -1;
+
+                return room.CurrentQuestionIndex >= 0
+                    ? room.Questions[room.CurrentQuestionIndex]
+                    : null;
+            }
+        }
+
+        public QuestionMessage? GetCurrentQuestion(int roomId)
+        {
+            lock (_lock)
+            {
+                if (_rooms.TryGetValue(roomId, out var room) &&
+                    room.CurrentQuestionIndex >= 0 &&
+                    room.CurrentQuestionIndex < room.Questions.Count)
+                {
+                    return room.Questions[room.CurrentQuestionIndex];
+                }
+
+                return null;
+            }
+        }
+
+        public QuestionMessage? MoveToNextQuestion(int roomId)
+        {
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room))
+                    return null;
+
+                int nextIndex = room.CurrentQuestionIndex + 1;
+                if (nextIndex >= 0 && nextIndex < room.Questions.Count)
+                {
+                    room.CurrentQuestionIndex = nextIndex;
+                    return room.Questions[nextIndex];
+                }
+
+                return null;
+            }
+        }
+
     }
     public sealed record GameStartedNotification(int RoomId,List<ClientConnection> PlayerConnections);
+    public sealed record QuestionBroadcastNotification(
+        int RoomId,
+        QuestionMessage Question,
+        List<ClientConnection> PlayerConnections
+    );
 
 }

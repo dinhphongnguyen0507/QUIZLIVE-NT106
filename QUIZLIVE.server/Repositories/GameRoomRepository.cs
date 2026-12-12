@@ -124,5 +124,28 @@ namespace QUIZLIVE.server.Repositories
 
             return soDong > 0;
         }
+
+        public int? GetQuizSetIdByRoomId(int roomId)
+        {
+            string sql = @"
+                SELECT QuizSetId
+                FROM dbo.GameRooms
+                WHERE RoomId = @RoomId";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@RoomId", SqlDbType.Int).Value = roomId;
+
+            connection.Open();
+
+            object? ketQua = command.ExecuteScalar();
+
+            if (ketQua == null || ketQua == DBNull.Value)
+                return null;
+
+            return Convert.ToInt32(ketQua);
+        }
     }
 }

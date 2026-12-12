@@ -23,6 +23,7 @@ namespace QUIZLIVE.server
         private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
         private readonly GameRoomRepository gameRoomRepository = new GameRoomRepository();
         private readonly RoomManager roomManager = new RoomManager();
+        private const int DefaultQuestionTimeSeconds = 15;
 
         public Frmserver()
         {
@@ -109,7 +110,8 @@ namespace QUIZLIVE.server
                                     ref hostIdDangNhap,
                                     clientConn,
                                     out List<RoomUpdateNotification> notifications,
-                                    out List<GameStartedNotification> gameStartedNotifications);
+                                    out List<GameStartedNotification> gameStartedNotifications,
+                                    out List<QuestionBroadcastNotification> questionNotifications);
 
                                 await clientConn.SendMessageAsync(response);
 
@@ -117,6 +119,8 @@ namespace QUIZLIVE.server
                                     await SendRoomUpdateNotificationsAsync(notifications);
                                 if (gameStartedNotifications.Count > 0)
                                     await SendGameStartedNotificationsAsync(gameStartedNotifications);
+                                if (questionNotifications.Count > 0)
+                                    await SendQuestionNotificationsAsync(questionNotifications);
                             }
                             catch (Exception ex)
                             {
@@ -153,10 +157,12 @@ namespace QUIZLIVE.server
               ref int? hostIdDangNhap,
               ClientConnection clientConn,
               out List<RoomUpdateNotification> notifications,
-              out List<GameStartedNotification> gameStartedNotifications)
+              out List<GameStartedNotification> gameStartedNotifications,
+              out List<QuestionBroadcastNotification> questionNotifications)
         {
             notifications = new List<RoomUpdateNotification>();
             gameStartedNotifications = new List<GameStartedNotification>();
+            questionNotifications = new List<QuestionBroadcastNotification>();
             object result;
             string responseType = "ERROR";
 
@@ -213,6 +219,32 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
+                            int? quizSetId = gameRoomRepository.GetQuizSetIdByRoomId(data.RoomId);
+                            if (!quizSetId.HasValue)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Khong tim thay bo cau hoi cua phong nay."
+                                };
+
+                                break;
+                            }
+                            List<QuestionMessage> danhSachCauHoi =
+                                quizSetRepository.GetQuestionsForRoom(
+                                    quizSetId.Value,
+                                    data.RoomId,
+                                    DefaultQuestionTimeSeconds);
+                            if (danhSachCauHoi.Count == 0)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Bo cau hoi chua co cau hoi nao."
+                                };
+
+                                break;
+                            }
                             bool daBatDau = gameRoomRepository.StartRoom(data.RoomId);
 
                             if (!daBatDau)
@@ -225,9 +257,23 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
+                            QuestionMessage? firstQuestion =
+                                roomManager.InitializeRoomQuestions(
+                                    data.RoomId,
+                                    danhSachCauHoi);
+
                             gameStartedNotifications.Add(
                                 new GameStartedNotification(data.RoomId, players)
                             );
+                            if (firstQuestion != null)
+                            {
+                                questionNotifications.Add(
+                                    new QuestionBroadcastNotification(
+                                        data.RoomId,
+                                        firstQuestion,
+                                        players)
+                                );
+                            }
 
                             result = new StartGameResponse
                             {
@@ -236,7 +282,10 @@ namespace QUIZLIVE.server
                                 RoomId = data.RoomId
                             };
 
-                            WriteLog($"Phong RoomId = {data.RoomId} da bat dau.");
+                            WriteLog(
+                                $"Phong RoomId = {data.RoomId} (QuizSetId = {quizSetId.Value}) " +
+                                $"da bat dau voi {danhSachCauHoi.Count} cau hoi. " +
+                                $"Da phat QuestionId = {firstQuestion?.QuestionId}.");
 
                             break;
                         }
@@ -782,6 +831,32 @@ namespace QUIZLIVE.server
                     {
                         WriteLog(
                             $"Khong gui duoc thong bao bat dau: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        private async Task SendQuestionNotificationsAsync(
+            IEnumerable<QuestionBroadcastNotification> notifications)
+        {
+            foreach (QuestionBroadcastNotification item in notifications)
+            {
+                NetworkMessage message = new NetworkMessage
+                {
+                    Type = MessageTypes.QuestionData,
+                    Data = ProtocolJson.ToElement(item.Question)
+                };
+
+                foreach (ClientConnection player in item.PlayerConnections)
+                {
+                    try
+                    {
+                        await player.SendMessageAsync(message);
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteLog(
+                            $"Khong gui duoc cau hoi RoomId = {item.RoomId}: {ex.Message}");
                     }
                 }
             }

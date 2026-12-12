@@ -61,7 +61,7 @@ namespace QUIZLIVE.server.Repositories
         QuizSetId,
         Title,
         Description,
-         CreateAT AS CreatedAt
+         CreatedAt
         FROM dbo.QuizSets
         WHERE HostId = @HostId
         ORDER BY CreatedAt DESC;
@@ -176,6 +176,56 @@ namespace QUIZLIVE.server.Repositories
             }
             return chitietCauHoi;
 
+        }
+
+        public List<QuestionMessage> GetQuestionsForRoom(
+            int quizSetId,
+            int roomId,
+            int defaultTimeLimitSeconds)
+        {
+            string sql = @"
+                SELECT
+                    QuestionId,
+                    TenCauHoi,
+                    optionA,
+                    optionB,
+                    optionC,
+                    optionD
+                FROM dbo.Question
+                WHERE QuizSetId = @QuizSetId
+                ORDER BY QuestionId ASC;";
+
+            List<QuestionMessage> danhSach = new();
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+            using SqlCommand command = new SqlCommand(sql, connection);
+            command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizSetId;
+
+            connection.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                danhSach.Add(new QuestionMessage
+                {
+                    RoomId = roomId,
+                    QuestionId = reader.GetInt32(reader.GetOrdinal("QuestionId")),
+                    QuestionText = reader.GetString(reader.GetOrdinal("TenCauHoi")),
+                    OptionA = reader.GetString(reader.GetOrdinal("optionA")),
+                    OptionB = reader.GetString(reader.GetOrdinal("optionB")),
+                    OptionC = reader.GetString(reader.GetOrdinal("optionC")),
+                    OptionD = reader.GetString(reader.GetOrdinal("optionD")),
+                    TimeLimitSeconds = defaultTimeLimitSeconds
+                });
+            }
+
+            for (int i = 0; i < danhSach.Count; i++)
+            {
+                danhSach[i].QuestionIndex = i + 1;
+                danhSach[i].TotalQuestions = danhSach.Count;
+            }
+
+            return danhSach;
         }
     }
 }
