@@ -22,6 +22,7 @@ namespace QUIZLIVE.server
         private readonly AuthService authService = new AuthService();
         private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
         private readonly GameRoomRepository gameRoomRepository = new GameRoomRepository();
+        private readonly RoomManager roomManager = new RoomManager();
 
         public Frmserver()
         {
@@ -82,35 +83,53 @@ namespace QUIZLIVE.server
                     stream, new UTF8Encoding(false), 1024, true))
                 {
                     writer.AutoFlush = true;
+                    ClientConnection clientConn = new ClientConnection(writer);
 
-                    while (!isClosing)
+                    try
                     {
-                        string? line = await reader.ReadLineAsync();
-
-                        if (line == null)
-                            break;
-
-                        try
+                        while (!isClosing)
                         {
-                            NetworkMessage? request =
-                                ProtocolJson.Deserialize<NetworkMessage>(line);
+                            string? line = await reader.ReadLineAsync();
 
-                            if (request == null)
-                                continue;
+                            if (line == null)
+                                break;
 
-                            WriteLog("Nhan yeu cau: " + request.Type);
+                            try
+                            {
+                                NetworkMessage? request =
+                                    ProtocolJson.Deserialize<NetworkMessage>(line);
 
-                            NetworkMessage response = ProcessRequest(request, ref hostIdDangNhap);
+                                if (request == null)
+                                    continue;
 
+                                WriteLog("Nhan yeu cau: " + request.Type);
 
-                            string json =
-                                ProtocolJson.Serialize(response);
+                                NetworkMessage response = ProcessRequest(
+                                    request,
+                                    ref hostIdDangNhap,
+                                    clientConn,
+                                    out List<RoomUpdateNotification> notifications);
 
-                            await writer.WriteLineAsync(json);
+                                await clientConn.SendMessageAsync(response);
+
+                                if (notifications.Count > 0)
+                                    await SendRoomUpdateNotificationsAsync(notifications);
+                            }
+                            catch (Exception ex)
+                            {
+                                WriteLog("Loi xu ly du lieu: " + ex.Message);
+                            }
                         }
-                        catch (Exception ex)
+                    }
+                    finally
+                    {
+                        RoomUpdateNotification? disconnectNotification =
+                            roomManager.HandleDisconnect(clientConn);
+
+                        if (disconnectNotification != null)
                         {
-                            WriteLog("Loi xu ly du lieu: " + ex.Message);
+                            await SendRoomUpdateNotificationsAsync(
+                                new[] { disconnectNotification });
                         }
                     }
                 }
@@ -126,8 +145,13 @@ namespace QUIZLIVE.server
             }
         }
 
-        private NetworkMessage ProcessRequest(NetworkMessage request, ref int? hostIdDangNhap)
+        private NetworkMessage ProcessRequest(
+            NetworkMessage request,
+            ref int? hostIdDangNhap,
+            ClientConnection clientConn,
+            out List<RoomUpdateNotification> notifications)
         {
+            notifications = new List<RoomUpdateNotification>();
             object result;
             string responseType = "ERROR";
 
@@ -185,16 +209,46 @@ namespace QUIZLIVE.server
                                 };
                                 break;
                             }
+                            notifications.AddRange(
+                                roomManager.AddPlayerToRoom(
+                                    roomId.Value,
+                                    data.PlayerName,
+                                    clientConn));
+
                             result = new JoinRoomResponse
                             {
                                 Success = true,
                                 Message = "Tham gia phong thanh cong.",
-                                RoomId = roomId.Value
+                                RoomId = roomId.Value,
+                                Players = roomManager.GetPlayersSnapshot(roomId.Value)
                             };
 
                             WriteLog(
                                 $"Player {data.PlayerName} da tham gia RoomId = {roomId.Value}"
                             );
+                            break;
+                        }
+                    case MessageTypes.LeaveRoomRequest:
+                        {
+                            responseType = MessageTypes.LeaveRoomResponse;
+
+                            RoomUpdateNotification? leftNotification =
+                                roomManager.RemovePlayer(clientConn);
+
+                            if (leftNotification != null)
+                            {
+                                notifications.Add(leftNotification);
+                                WriteLog(
+                                    $"Player da roi RoomId = {leftNotification.RoomId}"
+                                );
+                            }
+
+                            result = new LeaveRoomResponse
+                            {
+                                Success = true,
+                                Message = "Da roi phong."
+                            };
+
                             break;
                         }
                     case MessageTypes.GetMyQuizSetsRequest:
@@ -439,6 +493,8 @@ namespace QUIZLIVE.server
                                 break;
                             }
 
+                            roomManager.RegisterHostRoom(roomId.Value, clientConn);
+
                             // 4. Tra ket qua ve Client
                             result = new CreateRoomResponse
                             {
@@ -609,6 +665,42 @@ namespace QUIZLIVE.server
                 RequestId = request.RequestId,
                 Data = ProtocolJson.ToElement(result)
             };
+        }
+
+        private async Task SendRoomUpdateNotificationsAsync(
+            IEnumerable<RoomUpdateNotification> notifications)
+        {
+            foreach (RoomUpdateNotification item in notifications)
+            {
+                try
+                {
+                    NetworkMessage pushMessage = new NetworkMessage
+                    {
+                        Type = MessageTypes.RoomPlayersUpdated,
+                        Data = ProtocolJson.ToElement(new RoomPlayersUpdatedMessage
+                        {
+                            RoomId = item.RoomId,
+                            Players = item.Players
+                        })
+                    };
+
+                    foreach (ClientConnection target in item.TargetConnections)
+                    {
+                        try
+                        {
+                            await target.SendMessageAsync(pushMessage);
+                        }
+                        catch (Exception ex)
+                        {
+                            WriteLog($"Khong gui duoc cap nhat phong {item.RoomId}: {ex.Message}");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    WriteLog($"Khong gui duoc cap nhat phong {item.RoomId} cho Host: {ex.Message}");
+                }
+            }
         }
 
         // Sinh ma PIN ngau nhien gom 6 chu so (100000 - 999999)

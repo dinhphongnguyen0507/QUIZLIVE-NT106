@@ -25,6 +25,9 @@ namespace QUIZLIVE.shared.Messages
         public const string CreateRoomResponse = "CREATE_ROOM_RESPONSE";
         public const string JoinRoomRequest = "JOIN_ROOM_REQUEST";
         public const string JoinRoomResponse = "JOIN_ROOM_RESPONSE";
+        public const string LeaveRoomRequest = "LEAVE_ROOM_REQUEST";
+        public const string LeaveRoomResponse = "LEAVE_ROOM_RESPONSE";
+        public const string RoomPlayersUpdated = "ROOM_PLAYERS_UPDATED";
 
     }
 }

@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using QUIZLIVE.client.Services;
 using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.Messages;
 
 namespace QUIZLIVE.client.Forms
 {
@@ -11,6 +13,8 @@ namespace QUIZLIVE.client.Forms
     {
         private string _maPin;
         private int _quizSetId;
+        private int _roomId;
+        private readonly ClientNetworkService? _networkService;
         private readonly List<string> _danhSachPlayer = new();
 
         public FrmHostWaitingRoom()
@@ -49,6 +53,47 @@ namespace QUIZLIVE.client.Forms
         {
             _quizSetId = boCauHoi.QuizId;
         }
+
+        public FrmHostWaitingRoom(
+            BoCauHoiQuiz boCauHoi,
+            ClientNetworkService? networkService,
+            int roomId) : this(boCauHoi)
+        {
+            _networkService = networkService;
+            _roomId = roomId;
+
+            if (_networkService != null)
+            {
+                _networkService.MessageReceived += NetworkService_MessageReceived;
+            }
+        }
+
+        private void NetworkService_MessageReceived(NetworkMessage message)
+        {
+            if (message.Type != MessageTypes.RoomPlayersUpdated)
+                return;
+
+            RoomPlayersUpdatedMessage? data =
+                ProtocolJson.ReadData<RoomPlayersUpdatedMessage>(message.Data);
+
+            if (data == null)
+                return;
+
+            if (_roomId > 0 && data.RoomId != _roomId)
+                return;
+
+            SetPlayers(data.Players);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (_networkService != null)
+            {
+                _networkService.MessageReceived -= NetworkService_MessageReceived;
+            }
+
+            base.OnFormClosed(e);
+        }
         public void SetRoomPin(string maPin)
         {
             _maPin = maPin;
@@ -57,11 +102,16 @@ namespace QUIZLIVE.client.Forms
 
         public void SetPlayers(IEnumerable<string> danhSach)
         {
+            if (IsDisposed || Disposing)
+                return;
+
             if (InvokeRequired)
             {
                 List<string> ds = new(danhSach);
 
-                BeginInvoke(new Action(() => SetPlayers(ds)));
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(() => SetPlayers(ds)));
+
                 return;
             }
 

@@ -106,7 +106,12 @@ namespace QUIZLIVE.client.Forms
                 }
                 MessageBox.Show("Tham gia phòng thành công!");
                 using FrmLobby lobby =
-                    new FrmLobby(playerName, roomCode);
+                    new FrmLobby(
+                        playerName,
+                        roomCode,
+                        _networkService,
+                        ketQua.RoomId ?? 0,
+                        ketQua.Players);
 
                 Hide();
 

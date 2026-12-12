@@ -61,10 +61,10 @@ namespace QUIZLIVE.server.Repositories
         QuizSetId,
         Title,
         Description,
-        CreateAT AS CreatedAt
+        CreatedAt
         FROM dbo.QuizSets
         WHERE HostId = @HostId
-        ORDER BY CreateAT DESC;
+        ORDER BY CreatedAt DESC;
     ";
 
             List<QuizSetSummary> danhSach = new();

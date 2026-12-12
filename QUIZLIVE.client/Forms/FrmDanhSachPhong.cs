@@ -173,7 +173,15 @@ namespace QUIZLIVE.client.Forms
                         return;
                     }
 
+                    int roomId = ketQuaTaoPhong.RoomId ?? 0;
                     maPin = ketQuaTaoPhong.Pin;
+
+                    using (FrmHostWaitingRoom lobby =
+                        new FrmHostWaitingRoom(selectedRow, _networkService, roomId))
+                    {
+                        lobby.SetRoomPin(maPin);
+                        lobby.ShowDialog(this);
+                    }
                 }
                 catch (IOException)
                 {
@@ -202,12 +210,6 @@ namespace QUIZLIVE.client.Forms
                 }
 
                 
-                using (FrmHostWaitingRoom lobby = new FrmHostWaitingRoom(selectedRow))
-                {
-                    lobby.SetRoomPin(maPin);
-                    lobby.ShowDialog(this);
-                }
-
                 return;
             }
 
