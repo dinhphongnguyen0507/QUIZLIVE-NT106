@@ -108,12 +108,15 @@ namespace QUIZLIVE.server
                                     request,
                                     ref hostIdDangNhap,
                                     clientConn,
-                                    out List<RoomUpdateNotification> notifications);
+                                    out List<RoomUpdateNotification> notifications,
+                                    out List<GameStartedNotification> gameStartedNotifications);
 
                                 await clientConn.SendMessageAsync(response);
 
                                 if (notifications.Count > 0)
                                     await SendRoomUpdateNotificationsAsync(notifications);
+                                if (gameStartedNotifications.Count > 0)
+                                    await SendGameStartedNotificationsAsync(gameStartedNotifications);
                             }
                             catch (Exception ex)
                             {
@@ -146,12 +149,14 @@ namespace QUIZLIVE.server
         }
 
         private NetworkMessage ProcessRequest(
-            NetworkMessage request,
-            ref int? hostIdDangNhap,
-            ClientConnection clientConn,
-            out List<RoomUpdateNotification> notifications)
+              NetworkMessage request,
+              ref int? hostIdDangNhap,
+              ClientConnection clientConn,
+              out List<RoomUpdateNotification> notifications,
+              out List<GameStartedNotification> gameStartedNotifications)
         {
             notifications = new List<RoomUpdateNotification>();
+            gameStartedNotifications = new List<GameStartedNotification>();
             object result;
             string responseType = "ERROR";
 
@@ -159,6 +164,82 @@ namespace QUIZLIVE.server
             {
                 switch (request.Type)
                 {
+                    case MessageTypes.StartGameRequest:
+                        {
+                            responseType = MessageTypes.StartGameResponse;
+
+                            StartGameRequest? data =
+                                ProtocolJson.ReadData<StartGameRequest>(request.Data);
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban chua dang nhap Host."
+                                };
+
+                                break;
+                            }
+                            if (data == null || data.RoomId <= 0)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Ma phong khong hop le."
+                                };
+
+                                break;
+                            }
+                            if (!roomManager.TryGetPlayersForHostRoom(
+                                data.RoomId,
+                                clientConn,
+                                out List<ClientConnection> players))
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Ban khong co quyen quan ly phong nay."
+                                };
+
+                                break;
+                            }
+                            if (players.Count == 0)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Chua co nguoi choi tham gia."
+                                };
+
+                                break;
+                            }
+                            bool daBatDau = gameRoomRepository.StartRoom(data.RoomId);
+
+                            if (!daBatDau)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Phong khong ton tai hoac da bat dau."
+                                };
+
+                                break;
+                            }
+                            gameStartedNotifications.Add(
+                                new GameStartedNotification(data.RoomId, players)
+                            );
+
+                            result = new StartGameResponse
+                            {
+                                Success = true,
+                                Message = "Bat dau tro choi thanh cong.",
+                                RoomId = data.RoomId
+                            };
+
+                            WriteLog($"Phong RoomId = {data.RoomId} da bat dau.");
+
+                            break;
+                        }
 
                     case MessageTypes.JoinRoomRequest:
                         {
@@ -599,6 +680,16 @@ namespace QUIZLIVE.server
                         Message = "Server khong the tao bo cau hoi."
                     };
                 }
+                else if (request.Type == MessageTypes.StartGameRequest)
+                {
+                    responseType = MessageTypes.StartGameResponse;
+
+                    result = new StartGameResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the bat dau tro choi."
+                    };
+                }
                 else if (request.Type == MessageTypes.GetMyQuizSetsRequest)
                 {
                     responseType = MessageTypes.Error;
@@ -665,6 +756,35 @@ namespace QUIZLIVE.server
                 RequestId = request.RequestId,
                 Data = ProtocolJson.ToElement(result)
             };
+        }
+        private async Task SendGameStartedNotificationsAsync(IEnumerable<GameStartedNotification> notifications)
+        {
+            foreach (GameStartedNotification item in notifications)
+            {
+                NetworkMessage message = new NetworkMessage
+                {
+                    Type = MessageTypes.GameStarted,
+
+                    Data = ProtocolJson.ToElement(
+                        new GameStartedMessage
+                        {
+                            RoomId = item.RoomId
+                        })
+                };
+
+                foreach (ClientConnection player in item.PlayerConnections)
+                {
+                    try
+                    {
+                        await player.SendMessageAsync(message);
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteLog(
+                            $"Khong gui duoc thong bao bat dau: {ex.Message}");
+                    }
+                }
+            }
         }
 
         private async Task SendRoomUpdateNotificationsAsync(

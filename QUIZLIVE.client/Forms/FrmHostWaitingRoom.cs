@@ -164,21 +164,77 @@ namespace QUIZLIVE.client.Forms
             MessageBox.Show("Đã sao chép mã PIN.");
         }
 
-        private void BtnStart_Click(object sender, EventArgs e)
+
+        private async void BtnStart_Click(object sender, EventArgs e)
         {
             if (_danhSachPlayer.Count == 0)
             {
-                MessageBox.Show(
-                    "Chưa có người chơi tham gia phòng.",
-                    "QuizLive",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-
+                MessageBox.Show("Chưa có người chơi tham gia phòng.");
                 return;
             }
 
-            MessageBox.Show(
-                "Chức năng bắt đầu trò chơi sẽ được kết nối với Server sau.");
+            if (_networkService == null || _roomId <= 0)
+            {
+                MessageBox.Show("Không tìm thấy kết nối hoặc mã phòng.");
+                return;
+            }
+
+            btnStart.Enabled = false;
+
+            bool batDauThanhCong = false;
+
+            try
+            {
+                var request = new NetworkMessage
+                {
+                    Type = MessageTypes.StartGameRequest,
+
+                    Data = ProtocolJson.ToElement(
+                        new StartGameRequest
+                        {
+                            RoomId = _roomId
+                        })
+                };
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.StartGameResponse
+                    );
+                StartGameResponse? ketQua =
+                    ProtocolJson.ReadData<StartGameResponse>(
+                        response.Data
+                    );
+
+                if (ketQua == null || !ketQua.Success)
+                {
+                    MessageBox.Show(
+                        ketQua?.Message ?? "Không thể bắt đầu trò chơi."
+                    );
+
+                    return;
+                }
+
+                batDauThanhCong = true;
+                btnStart.Text = "ĐÃ BẮT ĐẦU";
+
+                MessageBox.Show(
+                    "Phòng đã chuyển sang trạng thái Playing.\n" +
+                    "Các Player đã nhận được thông báo.",
+                    "QuizLive"
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Lỗi khi bắt đầu trò chơi:\n" + ex.Message
+                );
+            }
+            finally
+            {
+                if (!batDauThanhCong && !IsDisposed)
+                    btnStart.Enabled = true;
+            }
         }
+
     }
 }

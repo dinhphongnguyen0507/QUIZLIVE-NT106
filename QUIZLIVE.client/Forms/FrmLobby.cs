@@ -19,7 +19,6 @@ namespace QUIZLIVE.client.Forms
         public FrmLobby() : this("Player", "------")
         {
         }
-
         public FrmLobby(
             string playerName,
             string roomCode,
@@ -52,23 +51,56 @@ namespace QUIZLIVE.client.Forms
                 _networkService.MessageReceived += NetworkService_MessageReceived;
             }
         }
-
         private void NetworkService_MessageReceived(NetworkMessage message)
         {
-            if (message.Type != MessageTypes.RoomPlayersUpdated)
+            if (message.Type == MessageTypes.RoomPlayersUpdated)
+            {
+                RoomPlayersUpdatedMessage? data =
+                    ProtocolJson.ReadData<RoomPlayersUpdatedMessage>(
+                        message.Data
+                    );
+
+                if (data == null || data.RoomId != _roomId)
+                    return;
+
+                SetPlayers(data.Players);
                 return;
+            }
+            if (message.Type == MessageTypes.GameStarted)
+            {
+                GameStartedMessage? data =
+                    ProtocolJson.ReadData<GameStartedMessage>(
+                        message.Data
+                    );
 
-            RoomPlayersUpdatedMessage? data =
-                ProtocolJson.ReadData<RoomPlayersUpdatedMessage>(message.Data);
+                if (data == null || data.RoomId != _roomId)
+                    return;
 
-            if (data == null)
-                return;
+                if (IsDisposed || Disposing)
+                    return;
 
-            if (_roomId > 0 && data.RoomId != _roomId)
-                return;
-
-            SetPlayers(data.Players);
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action(ShowGameStarted));
+                }
+                else
+                {
+                    ShowGameStarted();
+                }
+            }
         }
+
+        private void ShowGameStarted()
+        {
+            lblLobbyTitle.Text = "TRÒ CHƠI ĐÃ BẮT ĐẦU";
+
+            lblWaiting.Text = "Host đã bắt đầu trò chơi.";
+
+            lblLobbyHint.Text = "Đang chờ hệ thống phát câu hỏi.";
+
+            lblRoomStatus.Text = " Đang chơi";
+        }
+
         public void SetRoomCode(string roomCode)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(roomCode);

@@ -210,5 +210,35 @@ namespace QUIZLIVE.server.Services
 
             return room;
         }
+        public bool TryGetPlayersForHostRoom(
+            int roomId,
+            ClientConnection hostConnection,
+            out List<ClientConnection> playerConnections)
+        {
+            playerConnections = new List<ClientConnection>();
+
+            lock (_lock)
+            {
+                if (!_hostRoomMap.TryGetValue(
+                        hostConnection, out int roomDangQuanLy)
+                    || roomDangQuanLy != roomId)
+                {
+                    return false;
+                }
+                if (!_rooms.TryGetValue(roomId, out var room))
+                    return false;
+
+                if (!ReferenceEquals(room.HostConnection, hostConnection))
+                    return false;
+                playerConnections = room.Players
+                    .Select(p => p.Connection)
+                    .ToList();
+
+                return true;
+            }
+        }
+
     }
+    public sealed record GameStartedNotification(int RoomId,List<ClientConnection> PlayerConnections);
+
 }

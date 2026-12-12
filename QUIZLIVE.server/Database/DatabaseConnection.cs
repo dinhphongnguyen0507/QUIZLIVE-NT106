@@ -7,7 +7,7 @@ namespace QUIZLIVE.server.Database
 {
     public static class DatabaseConnection
     {
-        private static readonly string connectionString = @"Server=.;    
+        private static readonly string connectionString = @"Server=laptop-x\SQL2025LAB;    
               Database=QuizLiveDB_New;
               Integrated Security=True;
               Encrypt=True;

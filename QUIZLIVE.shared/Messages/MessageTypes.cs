@@ -28,6 +28,9 @@ namespace QUIZLIVE.shared.Messages
         public const string LeaveRoomRequest = "LEAVE_ROOM_REQUEST";
         public const string LeaveRoomResponse = "LEAVE_ROOM_RESPONSE";
         public const string RoomPlayersUpdated = "ROOM_PLAYERS_UPDATED";
+        public const string StartGameRequest = "START_GAME_REQUEST";
+        public const string StartGameResponse = "START_GAME_RESPONSE";
+        public const string GameStarted = "GAME_STARTED";
 
     }
 }
