@@ -81,5 +81,28 @@ namespace QUIZLIVE.server.Repositories
 
             return roomId;
         }
+        public int? GetWaitingRoomIdByPin(string pin)
+        {
+            string sql = @"
+        SELECT RoomId
+        FROM dbo.GameRooms
+        WHERE Pin = @Pin
+        AND Status = 'Waiting'";
+
+            using SqlConnection connection =  DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@Pin", SqlDbType.Char, 6).Value = pin;
+
+            connection.Open();
+
+            object? ketQua = command.ExecuteScalar();
+
+            if (ketQua == null || ketQua == DBNull.Value)
+                return null;
+
+            return Convert.ToInt32(ketQua);
+        }
     }
 }

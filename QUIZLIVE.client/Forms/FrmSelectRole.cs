@@ -14,20 +14,51 @@ namespace QUIZLIVE.client.Forms
             InitializeComponent();
         }
 
-        private void btnPlayer_Click(object? sender, EventArgs e)
+
+        private async void btnPlayer_Click(object? sender, EventArgs e)
         {
-            using FrmPlayerJoin frm = new FrmPlayerJoin();
-            Hide();
+            string ip = txtServerIP.Text.Trim();
+
+            if (!IPAddress.TryParse(ip, out _))
+            {
+                MessageBox.Show("Địa chỉ IP không hợp lệ!");
+                return;
+            }
+
+            btnPlayer.Enabled = false;
+
             try
             {
-                frm.ShowDialog();
+                await using var networkService =
+                    new ClientNetworkService();
+                await networkService.ConnectAsync(ip, 5000);
+
+                MessageBox.Show("Player đã kết nối Server thành công!");
+                using FrmPlayerJoin frm = new FrmPlayerJoin(networkService);
+
+                Hide();
+
+                try
+                {
+                    frm.ShowDialog(this);
+                }
+                finally
+                {
+                    Show();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể kết nối Server!\n" + ex.Message,
+                    "Lỗi kết nối"
+                );
             }
             finally
             {
-                Show();
+                btnPlayer.Enabled = true;
             }
         }
-
         private async void btnHost_Click(object? sender, EventArgs e)
         {
             string ip = txtServerIP.Text.Trim();

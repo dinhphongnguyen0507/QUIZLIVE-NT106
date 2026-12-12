@@ -140,6 +140,7 @@ namespace QUIZLIVE.client.Forms
             StartPosition = FormStartPosition.CenterScreen;
             Text = "QuizLive - Player";
             WindowState = FormWindowState.Maximized;
+            Load += FrmPlayerJoin_Load_1;
             pnlCard.ResumeLayout(false);
             pnlCard.PerformLayout();
             ResumeLayout(false);

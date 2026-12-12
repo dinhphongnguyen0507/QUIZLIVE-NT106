@@ -11,22 +11,20 @@ namespace QUIZLIVE.shared.Messages
         public const string LoginRequest = "LOGIN_REQUEST";
         public const string LoginResponse = "LOGIN_RESPONSE";
         public const string Error = "ERROR";
-        public const string CreateQuizSetRequest =
-            "CREATE_QUIZ_SET_REQUEST";
+        public const string CreateQuizSetRequest =  "CREATE_QUIZ_SET_REQUEST";
 
-        public const string CreateQuizSetResponse =
-            "CREATE_QUIZ_SET_RESPONSE";
-        public const string GetMyQuizSetsRequest =
-    "GET_MY_QUIZ_SETS_REQUEST";
+        public const string CreateQuizSetResponse ="CREATE_QUIZ_SET_RESPONSE";
+        public const string GetMyQuizSetsRequest ="GET_MY_QUIZ_SETS_REQUEST";
 
-        public const string GetMyQuizSetsResponse =
-            "GET_MY_QUIZ_SETS_RESPONSE";
+        public const string GetMyQuizSetsResponse ="GET_MY_QUIZ_SETS_RESPONSE";
         public const string GetMyDetailQuestionRequest = "GET_QUIZ_DETAILS_REQUEST";
         public const string GetMyDetailQuestionResponse = "GET_QUIZ_DETAILS_RESPONSE";
         public const string AddQuestionsRequest = "ADD_QUESTIONS_REQUEST";
         public const string AddQuestionsResponse = "ADD_QUESTIONS_RESPONSE";
         public const string CreateRoomRequest = "CREATE_ROOM_REQUEST";
         public const string CreateRoomResponse = "CREATE_ROOM_RESPONSE";
+        public const string JoinRoomRequest = "JOIN_ROOM_REQUEST";
+        public const string JoinRoomResponse = "JOIN_ROOM_RESPONSE";
 
     }
 }

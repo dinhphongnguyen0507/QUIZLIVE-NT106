@@ -135,6 +135,68 @@ namespace QUIZLIVE.server
             {
                 switch (request.Type)
                 {
+
+                    case MessageTypes.JoinRoomRequest:
+                        {
+                            responseType = MessageTypes.JoinRoomResponse;
+
+                            JoinRoomRequest? data =
+                                ProtocolJson.ReadData<JoinRoomRequest>(request.Data);
+                            if (data == null ||
+                                string.IsNullOrWhiteSpace(data.PlayerName) ||
+                                data.PlayerName.Trim().Length > 30 ||
+                                string.IsNullOrWhiteSpace(data.Pin) ||
+                                data.Pin.Length != 6)
+                            {
+                                result = new JoinRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Thong tin tham gia phong khong hop le."
+                                };
+
+                                break;
+                            }
+                            bool pinHopLe = true;
+
+                            foreach (char kyTu in data.Pin)
+                            {
+                                if (kyTu < '0' || kyTu > '9')
+                                {
+                                    pinHopLe = false;
+                                    break;
+                                }
+                            }
+                            if (!pinHopLe)
+                            {
+                                result = new JoinRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "PIN chi duoc chua 6 chu so."
+                                };
+                                break;
+                            }
+                            int? roomId = gameRoomRepository.GetWaitingRoomIdByPin(data.Pin);
+                            if (!roomId.HasValue)
+                            {
+                                result = new JoinRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Phong khong ton tai hoac khong con cho nguoi choi."
+                                };
+                                break;
+                            }
+                            result = new JoinRoomResponse
+                            {
+                                Success = true,
+                                Message = "Tham gia phong thanh cong.",
+                                RoomId = roomId.Value
+                            };
+
+                            WriteLog(
+                                $"Player {data.PlayerName} da tham gia RoomId = {roomId.Value}"
+                            );
+                            break;
+                        }
                     case MessageTypes.GetMyQuizSetsRequest:
                         {
 
@@ -150,13 +212,10 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
-
-
                             List<QuizSetSummary> danhSach =
                                 quizSetRepository.GetQuizSetsByHost(
                                     hostIdDangNhap.Value
                                 );
-
                             responseType = MessageTypes.GetMyQuizSetsResponse;
 
                             result = danhSach;
@@ -346,8 +405,6 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
-
-                            // 3. Sinh PIN 6 chu so khong trung va luu phong vao SQL Server
                             int? roomId = null;
                             string pin = "";
 
@@ -368,7 +425,6 @@ namespace QUIZLIVE.server
                                 catch (Microsoft.Data.SqlClient.SqlException sqlEx)
                                     when (sqlEx.Number == 2627 || sqlEx.Number == 2601)
                                 {
-                                    // PIN vua bi phong khac dung cung luc (vi pham UNIQUE), sinh PIN khac
                                 }
                             }
 
@@ -474,6 +530,7 @@ namespace QUIZLIVE.server
             }
             catch (Exception ex)
             {
+                
                 WriteLog("Loi nghiep vu: " + ex.ToString());
 
                 if (request.Type == MessageTypes.CreateQuizSetRequest)
@@ -513,6 +570,16 @@ namespace QUIZLIVE.server
                     {
                         Success = false,
                         Message = "Server khong the tao phong."
+                    };
+                }
+                else if (request.Type == MessageTypes.JoinRoomRequest)
+                {
+                    responseType = MessageTypes.JoinRoomResponse;
+
+                    result = new JoinRoomResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the xu ly yeu cau tham gia phong."
                     };
                 }
                 else

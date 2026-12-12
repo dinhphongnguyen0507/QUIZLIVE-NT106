@@ -7,22 +7,25 @@ namespace QUIZLIVE.client.Forms
 {
     public partial class FrmLobby : Form
     {
-        private string _roomCode = "815493";
+        private string _roomCode = "------";
+        private string _playerName = "";
 
-        public FrmLobby()
+        public FrmLobby() : this("Player", "------")
         {
-            InitializeComponent();
-            SetRoomCode(_roomCode);
-
-            // Dữ liệu giả để xem giao diện, chưa kết nối Server.
-            SetPlayers(new[]
-            {
-                "Terry", "Luke", "Lilly", "Aylin", "Alaiya",
-                "Alexa", "Darwin", "Freya", "Keira"
-            });
         }
 
-        // Sau này thay PIN demo bằng mã phòng do Server trả về.
+        public FrmLobby(string playerName, string roomCode)
+        {
+            InitializeComponent();
+
+            _playerName = playerName.Trim();
+
+            SetRoomCode(roomCode);
+            SetPlayers(Array.Empty<string>());
+            lblLobbyTitle.Text = "THÔNG TIN PHÒNG";
+            lblLobbyHint.Text = $"Xin chào {_playerName}!";
+            lblWaiting.Text = "Chưa xác nhận phòng với Server.";
+        }
         public void SetRoomCode(string roomCode)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(roomCode);
@@ -31,15 +34,13 @@ namespace QUIZLIVE.client.Forms
                 ? _roomCode.Insert(3, " ")
                 : _roomCode;
         }
-
-        // Gọi trên UI thread khi Server gửi danh sách người chơi mới.
         public void SetPlayers(IEnumerable<string> players)
         {
             ArgumentNullException.ThrowIfNull(players);
             flpPlayers.SuspendLayout();
             try
             {
-                // Dispose các control cũ để tránh tích lũy tài nguyên GDI.
+                
                 while (flpPlayers.Controls.Count > 0)
                     flpPlayers.Controls[0].Dispose();
 
@@ -50,7 +51,7 @@ namespace QUIZLIVE.client.Forms
                         continue;
 
                     count++;
-                    // Kích thước card được scale theo DPI của màn hình.
+                   
                     Label card = new Label
                     {
                         Text = $"{count:00}   {player.Trim()}",
@@ -67,10 +68,10 @@ namespace QUIZLIVE.client.Forms
                 }
 
                 lblPlayerCount.Text = $"{count} người chơi";
+
                 lblWaiting.Text = count == 0
-                    ? "Đang chờ người chơi tham gia phòng..."
-                    : "Người chơi đã tham gia. Host có thể bắt đầu!";
-                btnStart.Enabled = count > 0;
+                    ? "Đang chờ những người chơi khác..."
+                    : "Bạn đã ở trong phòng. Vui lòng chờ Host!";
             }
             finally
             {
@@ -91,21 +92,7 @@ namespace QUIZLIVE.client.Forms
             }
         }
 
-        private void btnStart_Click(object? sender, EventArgs e)
-        {
-            // Demo: Host mở form trình chiếu câu hỏi ngay trên máy này.
-            using FrmPlayGame game = new FrmPlayGame();
-            Hide();
-            try
-            {
-                game.ShowDialog();
-            }
-            finally
-            {
-                if (!IsDisposed)
-                    Show();
-            }
-        }
+        
 
         private void btnExit_Click(object? sender, EventArgs e)
         {

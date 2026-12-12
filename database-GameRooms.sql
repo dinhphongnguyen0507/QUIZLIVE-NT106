@@ -26,3 +26,14 @@ CREATE TABLE dbo.GameRooms
         ON DELETE CASCADE
 );
 GO
+USE QuizLiveDB_New;
+GO
+
+SELECT COLUMN_NAME
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'QuizSets';
+
+USE QuizLiveDB_New;
+GO
+
+SELECT OBJECT_ID('dbo.GameRooms', 'U') AS GameRoomsTable;
