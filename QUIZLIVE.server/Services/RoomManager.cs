@@ -61,6 +61,7 @@ namespace QUIZLIVE.server.Services
             public int CurrentQuestionIndex { get; set; } = -1;
             public DateTime CurrentQuestionStartedUtc { get; set; }
             public bool IsFinished { get; set; }
+            public bool ResultsFinalized { get; set; }
         }
 
         private readonly object _lock = new();
@@ -263,6 +264,7 @@ namespace QUIZLIVE.server.Services
                 room.CurrentQuestionStartedUtc = DateTime.UtcNow;
 
                 room.IsFinished = false;
+                room.ResultsFinalized = false;
                 foreach (PlayerSession player in room.Players)
                 {
                     player.TotalScore = 0;
@@ -446,6 +448,74 @@ namespace QUIZLIVE.server.Services
             }
         }
 
+        public bool TryFinalizeRoomResults(
+            int roomId,
+            out List<PlayerResult> results,
+            out List<ClientConnection> targetConnections)
+        {
+            results = new List<PlayerResult>();
+            targetConnections = new List<ClientConnection>();
+
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room) || room.ResultsFinalized)
+                    return false;
+
+                room.IsFinished = true;
+                room.ResultsFinalized = true;
+
+                results = BuildRankedResults(room);
+                targetConnections = BuildTargetConnections(room);
+                return true;
+            }
+        }
+
+        public LeaderboardUpdateNotification? GetHostLeaderboardUpdate(int roomId)
+        {
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room) || room.HostConnection == null)
+                    return null;
+
+                return new LeaderboardUpdateNotification(
+                    roomId,
+                    room.HostConnection,
+                    BuildRankedResults(room));
+            }
+        }
+
+        private static List<PlayerResult> BuildRankedResults(RoomSession room)
+        {
+            List<PlayerResult> results = new List<PlayerResult>();
+
+            List<PlayerSession> sortedPlayers = room.Players
+                .OrderByDescending(p => p.TotalScore)
+                .ThenBy(p => p.PlayerName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            int currentRank = 0;
+            int? previousScore = null;
+
+            for (int i = 0; i < sortedPlayers.Count; i++)
+            {
+                PlayerSession p = sortedPlayers[i];
+                if (!previousScore.HasValue || p.TotalScore != previousScore.Value)
+                {
+                    currentRank = i + 1;
+                    previousScore = p.TotalScore;
+                }
+
+                results.Add(new PlayerResult
+                {
+                    PlayerName = p.PlayerName,
+                    TotalScore = p.TotalScore,
+                    Rank = currentRank
+                });
+            }
+
+            return results;
+        }
+
     }
     public sealed record AnswerEvaluation(
     bool Success,
@@ -458,6 +528,11 @@ namespace QUIZLIVE.server.Services
         int RoomId,
         QuestionMessage Question,
         List<ClientConnection> PlayerConnections
+    );
+    public sealed record LeaderboardUpdateNotification(
+        int RoomId,
+        ClientConnection HostConnection,
+        List<PlayerResult> Results
     );
 
 }

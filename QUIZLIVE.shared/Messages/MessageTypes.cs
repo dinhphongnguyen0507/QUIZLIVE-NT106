@@ -33,6 +33,8 @@ namespace QUIZLIVE.shared.Messages
         public const string SubmitAnswerRequest = "SUBMIT_ANSWER_REQUEST";
         public const string SubmitAnswerResponse = "SUBMIT_ANSWER_RESPONSE";
         public const string GameFinished = "GAME_FINISHED";
+        public const string GameResults = "GAME_RESULTS";
+        public const string LeaderboardUpdated = "LEADERBOARD_UPDATED";
 
     }
 }

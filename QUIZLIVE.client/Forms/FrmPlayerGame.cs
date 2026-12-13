@@ -9,6 +9,7 @@ namespace QUIZLIVE.client.Forms
     public partial class FrmPlayerGame : Form
     {
         private readonly int _roomId;
+        private readonly string _playerName = "Player";
         private readonly ClientNetworkService? _networkService;
         private readonly Button[] _answerButtons;
         private readonly Color[] _answerColors;
@@ -26,6 +27,7 @@ namespace QUIZLIVE.client.Forms
         private DateTime _questionEndUtc;
         private double _currentTimeRatio;
         private bool _timeUp;
+        private bool _resultsShown;
         private string? _selectedOption;
 
         public FrmPlayerGame()
@@ -56,6 +58,7 @@ namespace QUIZLIVE.client.Forms
             };
 
             string cleanName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
+            _playerName = cleanName;
             string cleanPin = string.IsNullOrWhiteSpace(roomCode) ? "------" : roomCode.Trim();
             lblPlayerInfo.Text = $"{cleanName}  •  PIN: {cleanPin}";
 
@@ -107,6 +110,54 @@ namespace QUIZLIVE.client.Forms
                 catch
                 {
                 }
+
+                return;
+            }
+
+            if (message.Type == MessageTypes.GameResults)
+            {
+                try
+                {
+                    GameResultsMessage? data =
+                        ProtocolJson.ReadData<GameResultsMessage>(message.Data);
+
+                    if (data == null || (_roomId > 0 && data.RoomId != _roomId))
+                        return;
+
+                    if (!IsDisposed && !Disposing && IsHandleCreated)
+                        BeginInvoke(new Action(() => ShowGameResultsOnUiThread(data)));
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private void ShowGameResultsOnUiThread(GameResultsMessage data)
+        {
+            if (IsDisposed || Disposing || _resultsShown)
+                return;
+
+            _resultsShown = true;
+            questionTimer.Stop();
+            _timeUp = true;
+
+            PlayerResult? personal = data.Results.Find(r =>
+                string.Equals(r.PlayerName.Trim(), _playerName, StringComparison.OrdinalIgnoreCase));
+
+            using FrmPlayerResult resultForm = new FrmPlayerResult(
+                _playerName,
+                personal,
+                data.Results);
+
+            try
+            {
+                resultForm.ShowDialog(this);
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    Close();
             }
         }
         private void ShowGameFinished()

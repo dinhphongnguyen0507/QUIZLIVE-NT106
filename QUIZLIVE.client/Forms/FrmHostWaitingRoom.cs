@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -12,10 +12,13 @@ namespace QUIZLIVE.client.Forms
     public partial class FrmHostWaitingRoom : Form
     {
         private string _maPin;
+        private readonly string _tenBoCauHoi = "";
         private int _quizSetId;
         private int _roomId;
         private readonly ClientNetworkService? _networkService;
         private readonly List<string> _danhSachPlayer = new();
+        private bool _hasLiveLeaderboard;
+        private bool _leaderboardShown;
 
         public FrmHostWaitingRoom()
             : this("Bộ câu hỏi", "------")
@@ -28,6 +31,7 @@ namespace QUIZLIVE.client.Forms
         {
             InitializeComponent();
 
+            _tenBoCauHoi = tenBoCauHoi;
             _maPin = maPin;
 
             lblTenBoCauHoi.Text = tenBoCauHoi;
@@ -70,19 +74,67 @@ namespace QUIZLIVE.client.Forms
 
         private void NetworkService_MessageReceived(NetworkMessage message)
         {
-            if (message.Type != MessageTypes.RoomPlayersUpdated)
+            if (message.Type == MessageTypes.RoomPlayersUpdated)
+            {
+                RoomPlayersUpdatedMessage? data =
+                    ProtocolJson.ReadData<RoomPlayersUpdatedMessage>(message.Data);
+
+                if (data == null)
+                    return;
+
+                if (_roomId > 0 && data.RoomId != _roomId)
+                    return;
+
+                if (_hasLiveLeaderboard)
+                    return;
+
+                SetPlayers(data.Players);
+                return;
+            }
+
+            if (message.Type == MessageTypes.LeaderboardUpdated)
+            {
+                GameResultsMessage? data =
+                    ProtocolJson.ReadData<GameResultsMessage>(message.Data);
+
+                if (data == null)
+                    return;
+
+                if (_roomId > 0 && data.RoomId != _roomId)
+                    return;
+
+                SetPlayerRankings(data.Results);
+                return;
+            }
+
+            if (message.Type == MessageTypes.GameResults)
+            {
+                GameResultsMessage? data =
+                    ProtocolJson.ReadData<GameResultsMessage>(message.Data);
+
+                if (data == null)
+                    return;
+
+                if (_roomId > 0 && data.RoomId != _roomId)
+                    return;
+
+                SetPlayerRankings(data.Results);
+
+                if (!IsDisposed && !Disposing && IsHandleCreated)
+                    BeginInvoke(new Action(() => ShowLeaderboardOnUiThread(data)));
+            }
+        }
+
+        private void ShowLeaderboardOnUiThread(GameResultsMessage data)
+        {
+            if (IsDisposed || Disposing || _leaderboardShown)
                 return;
 
-            RoomPlayersUpdatedMessage? data =
-                ProtocolJson.ReadData<RoomPlayersUpdatedMessage>(message.Data);
+            _leaderboardShown = true;
 
-            if (data == null)
-                return;
-
-            if (_roomId > 0 && data.RoomId != _roomId)
-                return;
-
-            SetPlayers(data.Players);
+            using FrmHostLeaderboard leaderboard =
+                new FrmHostLeaderboard(_tenBoCauHoi, _maPin, data.Results);
+            leaderboard.ShowDialog(this);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -147,6 +199,119 @@ namespace QUIZLIVE.client.Forms
                 };
 
                 flpPlayers.Controls.Add(lblPlayer);
+            }
+        }
+
+        public void SetPlayerRankings(IEnumerable<PlayerResult> rankings)
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            List<PlayerResult> list = new(rankings);
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(() => SetPlayerRankings(list)));
+
+                return;
+            }
+
+            _hasLiveLeaderboard = true;
+            _danhSachPlayer.Clear();
+            foreach (PlayerResult item in list)
+                _danhSachPlayer.Add(item.PlayerName);
+
+            flpPlayers.SuspendLayout();
+            try
+            {
+                while (flpPlayers.Controls.Count > 0)
+                {
+                    Control ctrl = flpPlayers.Controls[0];
+                    flpPlayers.Controls.RemoveAt(0);
+                    if (!ReferenceEquals(ctrl, lblPlayerEmpty))
+                        ctrl.Dispose();
+                }
+
+                lblPlayerCount.Text = list.Count.ToString();
+                lblPlayerTitle.Text = $"NGƯỜI THAM GIA ({list.Count})";
+
+                if (list.Count == 0)
+                {
+                    flpPlayers.Controls.Add(lblPlayerEmpty);
+                    return;
+                }
+
+                int rowWidth = Math.Max(180, flpPlayers.ClientSize.Width - 25);
+
+                foreach (PlayerResult item in list)
+                {
+                    Color rowBack = item.Rank == 1
+                        ? Color.FromArgb(62, 52, 24)
+                        : Color.FromArgb(38, 38, 38);
+
+                    Color rankColor = item.Rank switch
+                    {
+                        1 => Color.FromArgb(255, 213, 79),
+                        2 => Color.FromArgb(207, 216, 220),
+                        3 => Color.FromArgb(255, 171, 145),
+                        _ => Color.FromArgb(179, 157, 219)
+                    };
+
+                    Color scoreColor = item.TotalScore > 0
+                        ? Color.FromArgb(105, 240, 174)
+                        : Color.FromArgb(204, 204, 204);
+
+                    Panel rowPanel = new Panel
+                    {
+                        Size = new Size(rowWidth, 48),
+                        Margin = new Padding(2, 4, 2, 4),
+                        BackColor = rowBack
+                    };
+
+                    Label lblRank = new Label
+                    {
+                        Text = $"#{item.Rank}",
+                        Dock = DockStyle.Left,
+                        Width = 48,
+                        ForeColor = rankColor,
+                        Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleCenter
+                    };
+
+                    Label lblScore = new Label
+                    {
+                        Text = $"{item.TotalScore:N0} đ",
+                        Dock = DockStyle.Right,
+                        Width = 92,
+                        ForeColor = scoreColor,
+                        Font = new Font("Segoe UI", 11F, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleRight,
+                        Padding = new Padding(0, 0, 10, 0)
+                    };
+
+                    Label lblName = new Label
+                    {
+                        Text = item.PlayerName,
+                        Dock = DockStyle.Fill,
+                        ForeColor = Color.White,
+                        Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleLeft,
+                        AutoEllipsis = true,
+                        Padding = new Padding(4, 0, 4, 0)
+                    };
+
+                    // Add Fill first, then Right and Left so Dock layout leaves the center space properly
+                    rowPanel.Controls.Add(lblName);
+                    rowPanel.Controls.Add(lblScore);
+                    rowPanel.Controls.Add(lblRank);
+
+                    flpPlayers.Controls.Add(rowPanel);
+                }
+            }
+            finally
+            {
+                flpPlayers.ResumeLayout();
             }
         }
 

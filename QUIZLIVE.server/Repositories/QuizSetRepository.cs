@@ -61,7 +61,7 @@ namespace QUIZLIVE.server.Repositories
         QuizSetId,
         Title,
         Description,
-         CreateAt AS CreatedAT
+         CreatedAt
         FROM dbo.QuizSets
         WHERE HostId = @HostId
         ORDER BY CreatedAt DESC;
