@@ -12,7 +12,7 @@ namespace QUIZLIVE.client.Forms
         private readonly ClientNetworkService? _networkService;
         private readonly Button[] _answerButtons;
         private readonly Color[] _answerColors;
-        private readonly string[] _symbols = { "▲", "◆", "●", "■" };
+        private readonly string[] _symbols = { "A.", "B.", "C.", "D." };
 
         // Khoa dong bo: cau hoi co the toi tu luong nhan TCP truoc khi form hien len
         private readonly object _sync = new();
@@ -20,6 +20,7 @@ namespace QUIZLIVE.client.Forms
         private QuestionMessage? _pendingQuestion;
 
         private int _currentQuestionId = -1;
+        private QuestionMessage? _currentQuestion;      
         private int _remainingSeconds;
         private int _totalDurationMs;
         private DateTime _questionEndUtc;
@@ -63,24 +64,74 @@ namespace QUIZLIVE.client.Forms
                 _networkService.MessageReceived += NetworkService_MessageReceived;
         }
 
+
         private void NetworkService_MessageReceived(NetworkMessage message)
         {
-            if (message.Type != MessageTypes.QuestionData)
+            if (message.Type == MessageTypes.QuestionData)
+            {
+                try
+                {
+                    QuestionMessage? question =
+                        ProtocolJson.ReadData<QuestionMessage>(message.Data);
+                    if (question != null)
+                        DisplayQuestion(question);
+                }
+                catch
+                {
+                }
+
                 return;
-
-            try
-            {
-                QuestionMessage? question =
-                    ProtocolJson.ReadData<QuestionMessage>(message.Data);
-
-                if (question != null)
-                    DisplayQuestion(question);
             }
-            catch
+            if (message.Type == MessageTypes.GameFinished)
             {
-                // Khong de loi giao dien lam dung vong nhan du lieu TCP
+                try
+                {
+                    GameFinishedMessage? data =
+                        ProtocolJson.ReadData<GameFinishedMessage>(message.Data);
+
+                    if (data == null || data.RoomId != _roomId)
+                        return;
+
+                    if (IsDisposed || Disposing)
+                        return;
+
+                    if (InvokeRequired)
+                    {
+                        BeginInvoke(new Action(ShowGameFinished));
+                    }
+                    else
+                    {
+                        ShowGameFinished();
+                    }
+                }
+                catch
+                {
+                }
             }
         }
+        private void ShowGameFinished()
+        {
+            questionTimer.Stop();
+
+            _timeUp = true;
+
+            foreach (Button answerButton in _answerButtons)
+            {
+                answerButton.Enabled = false;
+                answerButton.Cursor = Cursors.Default;
+            }
+
+            lblQuestionNumber.Text = "HOÀN THÀNH";
+
+            lblQuestion.Text = "Bạn đã hoàn thành bộ câu hỏi!";
+
+            lblTimer.Text = "0";
+
+            lblTimerCaption.Text = "TRÒ CHƠI KẾT THÚC";
+
+            lblStatus.Text = "Cảm ơn bạn đã tham gia QuizLive!";
+        }
+
 
         protected override void OnShown(EventArgs e)
         {
@@ -144,10 +195,11 @@ namespace QUIZLIVE.client.Forms
                 return;
 
             _currentQuestionId = question.QuestionId;
+            _currentQuestion = question;
 
             questionTimer.Stop();
 
-            int totalSeconds = question.TimeLimitSeconds > 0 ? question.TimeLimitSeconds : 15;
+            int totalSeconds = question.TimeLimitSeconds > 0 ? question.TimeLimitSeconds : 10;
             _totalDurationMs = totalSeconds * 1000;
             _questionEndUtc = DateTime.UtcNow.AddMilliseconds(_totalDurationMs);
             _remainingSeconds = totalSeconds;
@@ -190,23 +242,80 @@ namespace QUIZLIVE.client.Forms
             questionTimer.Start();
         }
 
-        private void btnAnswer_Click(object? sender, EventArgs e)
+
+        private async void btnAnswer_Click(object? sender, EventArgs e)
         {
-            if (_timeUp || _selectedOption != null || sender is not Button button)
+            if (_timeUp || _selectedOption != null ||
+                sender is not Button button)
                 return;
 
-            _selectedOption = button.Tag as string;
-            button.Text += "  (Đã chọn)";
-
+            if (_networkService == null || _currentQuestion == null)
+            {
+                MessageBox.Show("Không có kết nối hoặc câu hỏi hiện tại.");
+                return;
+            }
+            string selectedOption = button.Tag?.ToString() ?? "";
+            _selectedOption = selectedOption;
             foreach (Button answerButton in _answerButtons)
             {
                 answerButton.Enabled = false;
                 answerButton.Cursor = Cursors.Default;
             }
 
-            lblStatus.Text = "Đã chọn đáp án (chưa gửi điểm ở bước này). Chờ hết thời gian...";
-        }
+            button.Text += "  (Đã chọn)";
+            lblStatus.Text = "Đang gửi đáp án đến Server...";
 
+            try
+            {
+                var request = new NetworkMessage
+                {
+                    Type = MessageTypes.SubmitAnswerRequest,
+
+                    Data = ProtocolJson.ToElement(
+                        new SubmitAnswerRequest
+                        {
+                            RoomId = _roomId,
+                            QuestionId = _currentQuestion.QuestionId,
+                            SelectedOption = selectedOption
+                        })
+                };
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.SubmitAnswerResponse
+                    );
+
+                SubmitAnswerResponse? ketQua =
+                    ProtocolJson.ReadData<SubmitAnswerResponse>(
+                        response.Data
+                    );
+
+                if (ketQua == null || !ketQua.Success)
+                {
+                    lblStatus.Text =
+                        ketQua?.Message ?? "Không thể gửi đáp án.";
+
+                    return;
+                }
+
+                if (ketQua.IsCorrect)
+                {
+                    lblStatus.Text =
+                        $"Chính xác! +{ketQua.PointsAwarded} điểm. " +
+                        $"Tổng điểm: {ketQua.TotalScore}";
+                }
+                else
+                {
+                    lblStatus.Text =
+                        $"Chưa chính xác. +0 điểm. " +
+                        $"Tổng điểm: {ketQua.TotalScore}";
+                }
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Lỗi gửi đáp án: " + ex.Message;
+            }
+        }
         private void questionTimer_Tick(object? sender, EventArgs e)
         {
             if (_timeUp || _totalDurationMs <= 0)

@@ -46,6 +46,8 @@ namespace QUIZLIVE.server.Services
         {
             public required ClientConnection Connection { get; init; }
             public required string PlayerName { get; set; }
+            public int TotalScore { get; set; }
+            public HashSet<int> AnsweredQuestionIds { get; } = new();
         }
 
         private sealed class RoomSession
@@ -54,7 +56,11 @@ namespace QUIZLIVE.server.Services
             public ClientConnection? HostConnection { get; set; }
             public List<PlayerSession> Players { get; } = new();
             public List<QuestionMessage> Questions { get; set; } = new();
+            public Dictionary<int, string> CorrectOptions { get; set; } = new();
+
             public int CurrentQuestionIndex { get; set; } = -1;
+            public DateTime CurrentQuestionStartedUtc { get; set; }
+            public bool IsFinished { get; set; }
         }
 
         private readonly object _lock = new();
@@ -90,7 +96,6 @@ namespace QUIZLIVE.server.Services
 
             lock (_lock)
             {
-                // Neu player nay truoc do o phong khac thi xoa khoi phong cu truoc
                 if (_playerRoomMap.TryGetValue(playerConnection, out int oldRoomId) &&
                     oldRoomId != roomId)
                 {
@@ -241,14 +246,28 @@ namespace QUIZLIVE.server.Services
         }
 
         public QuestionMessage? InitializeRoomQuestions(
-            int roomId,
-            List<QuestionMessage> questions)
+    int roomId,
+    List<QuestionMessage> questions,
+    Dictionary<int, string> correctOptions)
         {
             lock (_lock)
             {
                 RoomSession room = GetOrCreateRoom(roomId);
+
                 room.Questions = new List<QuestionMessage>(questions);
+
+                room.CorrectOptions = new Dictionary<int, string>(correctOptions);
+
                 room.CurrentQuestionIndex = room.Questions.Count > 0 ? 0 : -1;
+
+                room.CurrentQuestionStartedUtc = DateTime.UtcNow;
+
+                room.IsFinished = false;
+                foreach (PlayerSession player in room.Players)
+                {
+                    player.TotalScore = 0;
+                    player.AnsweredQuestionIds.Clear();
+                }
 
                 return room.CurrentQuestionIndex >= 0
                     ? room.Questions[room.CurrentQuestionIndex]
@@ -278,18 +297,162 @@ namespace QUIZLIVE.server.Services
                 if (!_rooms.TryGetValue(roomId, out var room))
                     return null;
 
+                if (room.IsFinished)
+                    return null;
                 int nextIndex = room.CurrentQuestionIndex + 1;
-                if (nextIndex >= 0 && nextIndex < room.Questions.Count)
+
+                if (nextIndex >= room.Questions.Count)
+                    return null;
+
+                room.CurrentQuestionIndex = nextIndex;
+                room.CurrentQuestionStartedUtc = DateTime.UtcNow;
+
+                return room.Questions[nextIndex];
+            }
+        }
+        public AnswerEvaluation SubmitPlayerAnswer(
+    int roomId,
+    int questionId,
+    string selectedOption,
+    ClientConnection playerConnection)
+        {
+            lock (_lock)
+            {
+                // Kiểm tra Player có thuộc phòng này không
+                if (!_playerRoomMap.TryGetValue(
+                        playerConnection, out int roomDangThamGia)
+                    || roomDangThamGia != roomId)
                 {
-                    room.CurrentQuestionIndex = nextIndex;
-                    return room.Questions[nextIndex];
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Bạn không thuộc phòng này.");
                 }
 
-                return null;
+                if (!_rooms.TryGetValue(roomId, out var room) || room.IsFinished)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Phòng đã kết thúc.");
+                }
+
+                if (room.CurrentQuestionIndex < 0 ||
+                    room.CurrentQuestionIndex >= room.Questions.Count)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Không tìm thấy câu hỏi hiện tại.");
+                }
+
+                QuestionMessage currentQuestion =
+                    room.Questions[room.CurrentQuestionIndex];
+
+                // Chỉ chấp nhận đáp án của câu hỏi đang được phát
+                if (currentQuestion.QuestionId != questionId)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Câu hỏi đã thay đổi.");
+                }
+
+                PlayerSession? player = room.Players.FirstOrDefault(
+                    p => ReferenceEquals(p.Connection, playerConnection));
+
+                if (player == null)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Không tìm thấy người chơi.");
+                }
+                if (player.AnsweredQuestionIds.Contains(questionId))
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, player.TotalScore,
+                        "Bạn đã trả lời câu hỏi này rồi.");
+                }
+
+                selectedOption = selectedOption.Trim().ToUpperInvariant();
+
+                if (selectedOption != "A" &&
+                    selectedOption != "B" &&
+                    selectedOption != "C" &&
+                    selectedOption != "D")
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, player.TotalScore,
+                        "Đáp án không hợp lệ.");
+                }
+
+                int timeLimit = currentQuestion.TimeLimitSeconds;
+
+                double elapsedSeconds =
+                    (DateTime.UtcNow - room.CurrentQuestionStartedUtc).TotalSeconds;
+                if (timeLimit <= 0 || elapsedSeconds >= timeLimit)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, player.TotalScore,
+                        "Đã hết thời gian trả lời.");
+                }
+
+                if (!room.CorrectOptions.TryGetValue(
+                        questionId, out string? correctOption))
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, player.TotalScore,
+                        "Không tìm thấy đáp án đúng.");
+                }
+
+                player.AnsweredQuestionIds.Add(questionId);
+
+                bool isCorrect = selectedOption == correctOption;
+
+                int points = 0;
+
+                if (isCorrect)
+                {
+                    double tiLeThoiGian =
+                        Math.Clamp(elapsedSeconds / timeLimit, 0.0, 1.0);
+
+                    points = 500 + (int)Math.Round(
+                        500 * (1 - tiLeThoiGian),
+                        MidpointRounding.AwayFromZero);
+                }
+
+                player.TotalScore += points;
+
+                return new AnswerEvaluation(
+                    true,
+                    isCorrect,
+                    points,
+                    player.TotalScore,
+                    isCorrect ? "Chính xác!" : "Chưa chính xác.");
+            }
+
+        }
+        public List<ClientConnection> GetPlayerConnections(int roomId)
+        {
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room))
+                    return new List<ClientConnection>();
+
+                return room.Players
+                    .Select(p => p.Connection)
+                    .ToList();
+            }
+        }   
+        public void MarkRoomFinished(int roomId)
+        {
+            lock (_lock)
+            {
+                if (_rooms.TryGetValue(roomId, out var room))
+                {
+                    room.IsFinished = true;
+                }
             }
         }
 
     }
+    public sealed record AnswerEvaluation(
+    bool Success,
+    bool IsCorrect,
+    int PointsAwarded,
+    int TotalScore,
+    string Message);
     public sealed record GameStartedNotification(int RoomId,List<ClientConnection> PlayerConnections);
     public sealed record QuestionBroadcastNotification(
         int RoomId,

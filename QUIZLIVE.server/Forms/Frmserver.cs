@@ -23,13 +23,13 @@ namespace QUIZLIVE.server
         private readonly QuizSetRepository quizSetRepository = new QuizSetRepository();
         private readonly GameRoomRepository gameRoomRepository = new GameRoomRepository();
         private readonly RoomManager roomManager = new RoomManager();
-        private const int DefaultQuestionTimeSeconds = 15;
+        private const int DefaultQuestionTimeSeconds = 10;
 
         public Frmserver()
         {
             InitializeComponent();
         }
-
+        
         private async void btnStartServer_Click(object sender, EventArgs e)
         {
             try
@@ -120,7 +120,13 @@ namespace QUIZLIVE.server
                                 if (gameStartedNotifications.Count > 0)
                                     await SendGameStartedNotificationsAsync(gameStartedNotifications);
                                 if (questionNotifications.Count > 0)
+                                {
                                     await SendQuestionNotificationsAsync(questionNotifications);
+                                    foreach (QuestionBroadcastNotification item in questionNotifications)
+                                    {
+                                        _ = RunQuestionSequenceAsync(item.RoomId);
+                                    }
+                                }
                             }
                             catch (Exception ex)
                             {
@@ -170,6 +176,51 @@ namespace QUIZLIVE.server
             {
                 switch (request.Type)
                 {
+                    case MessageTypes.SubmitAnswerRequest:
+                        {
+                            responseType = MessageTypes.SubmitAnswerResponse;
+
+                            SubmitAnswerRequest? data =
+                                ProtocolJson.ReadData<SubmitAnswerRequest>(request.Data);
+
+                            if (data == null ||
+                                data.RoomId <= 0 ||
+                                data.QuestionId <= 0 ||
+                                string.IsNullOrWhiteSpace(data.SelectedOption))
+                            {
+                                result = new SubmitAnswerResponse
+                                {
+                                    Success = false,
+                                    Message = "Du lieu dap an khong hop le."
+                                };
+
+                                break;
+                            }
+                            AnswerEvaluation ketQua = roomManager.SubmitPlayerAnswer(
+                                data.RoomId,
+                                data.QuestionId,
+                                data.SelectedOption,
+                                clientConn);
+
+                            result = new SubmitAnswerResponse
+                            {
+                                Success = ketQua.Success,
+                                IsCorrect = ketQua.IsCorrect,
+                                PointsAwarded = ketQua.PointsAwarded,
+                                TotalScore = ketQua.TotalScore,
+                                Message = ketQua.Message
+                            };
+
+                            if (ketQua.Success)
+                            {
+                                WriteLog(
+                                    $"Player tra loi cau {data.QuestionId}: " +
+                                    $"{data.SelectedOption}, Diem +{ketQua.PointsAwarded}, " +
+                                    $"Tong = {ketQua.TotalScore}");
+                            }
+
+                            break;
+                        }
                     case MessageTypes.StartGameRequest:
                         {
                             responseType = MessageTypes.StartGameResponse;
@@ -220,6 +271,7 @@ namespace QUIZLIVE.server
                                 break;
                             }
                             int? quizSetId = gameRoomRepository.GetQuizSetIdByRoomId(data.RoomId);
+                            Dictionary<int, string> dapAnDung = quizSetRepository.GetCorrectOptionsForQuizSet(quizSetId.Value);
                             if (!quizSetId.HasValue)
                             {
                                 result = new StartGameResponse
@@ -260,7 +312,7 @@ namespace QUIZLIVE.server
                             QuestionMessage? firstQuestion =
                                 roomManager.InitializeRoomQuestions(
                                     data.RoomId,
-                                    danhSachCauHoi);
+                                    danhSachCauHoi, dapAnDung);
 
                             gameStartedNotifications.Add(
                                 new GameStartedNotification(data.RoomId, players)
@@ -716,6 +768,7 @@ namespace QUIZLIVE.server
             }
             catch (Exception ex)
             {
+
                 
                 WriteLog("Loi nghiep vu: " + ex.ToString());
 
@@ -737,6 +790,16 @@ namespace QUIZLIVE.server
                     {
                         Success = false,
                         Message = "Server khong the bat dau tro choi."
+                    };
+                }
+                else if (request.Type == MessageTypes.SubmitAnswerRequest)
+                {
+                    responseType = MessageTypes.SubmitAnswerResponse;
+
+                    result = new SubmitAnswerResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the xu ly dap an."
                     };
                 }
                 else if (request.Type == MessageTypes.GetMyQuizSetsRequest)
@@ -922,7 +985,81 @@ namespace QUIZLIVE.server
                 message + Environment.NewLine
             );
         }
+        private async Task RunQuestionSequenceAsync(int roomId)
+        {
+            try
+            {
+                while (!isClosing)
+                {
+                    QuestionMessage? currentQuestion =roomManager.GetCurrentQuestion(roomId);
 
+                    if (currentQuestion == null)
+                        break;
+                    await Task.Delay(
+                        currentQuestion.TimeLimitSeconds * 1000);
+
+                    if (isClosing)
+                        break;
+                    QuestionMessage? nextQuestion = roomManager.MoveToNextQuestion(roomId);
+                    if (nextQuestion == null)
+                    {
+                        roomManager.MarkRoomFinished(roomId);
+
+                        gameRoomRepository.FinishRoom(roomId);
+
+                        List<ClientConnection> players = roomManager.GetPlayerConnections(roomId);
+                        await SendGameFinishedNotificationAsync(roomId, players);
+                        WriteLog(
+                            $"RoomId = {roomId} da hoan thanh tat ca cau hoi.");
+                        return;
+                    }
+                    List<ClientConnection> playerConnections =
+                        roomManager.GetPlayerConnections(roomId);
+                    var notification = new QuestionBroadcastNotification(
+                        roomId,
+                        nextQuestion,
+                        playerConnections);
+
+                    await SendQuestionNotificationsAsync(
+                        new[] { notification });
+
+                    WriteLog(
+                        $"RoomId = {roomId}: Da phat cau " +
+                        $"{nextQuestion.QuestionIndex}/{nextQuestion.TotalQuestions}");
+                }
+            }
+            catch (Exception ex)
+            {
+                WriteLog(
+                    $"Loi chuyen cau hoi RoomId = {roomId}: {ex.Message}");
+            }
+        }
+        private async Task SendGameFinishedNotificationAsync(int roomId,IEnumerable<ClientConnection> players)
+        {
+            NetworkMessage message = new NetworkMessage
+            {
+                Type = MessageTypes.GameFinished,
+
+                Data = ProtocolJson.ToElement(
+                    new GameFinishedMessage
+                    {
+                        RoomId = roomId
+                    })
+            };
+
+            foreach (ClientConnection player in players)
+            {
+                try
+                {
+                    await player.SendMessageAsync(message);
+                }
+                catch (Exception ex)
+                {
+                    WriteLog(
+                        $"Khong gui duoc thong bao ket thuc: {ex.Message}");
+                }
+            }
+        }
         private void btnTestDatabase_Click(object sender, EventArgs e)
         {
             try
@@ -951,7 +1088,6 @@ namespace QUIZLIVE.server
                 );
             }
         }
-
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             isClosing = true;

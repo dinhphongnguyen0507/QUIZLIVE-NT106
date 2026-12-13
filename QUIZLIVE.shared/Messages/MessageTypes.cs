@@ -1,4 +1,4 @@
-using System;
+    using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -12,10 +12,8 @@ namespace QUIZLIVE.shared.Messages
         public const string LoginResponse = "LOGIN_RESPONSE";
         public const string Error = "ERROR";
         public const string CreateQuizSetRequest =  "CREATE_QUIZ_SET_REQUEST";
-
         public const string CreateQuizSetResponse ="CREATE_QUIZ_SET_RESPONSE";
         public const string GetMyQuizSetsRequest ="GET_MY_QUIZ_SETS_REQUEST";
-
         public const string GetMyQuizSetsResponse ="GET_MY_QUIZ_SETS_RESPONSE";
         public const string GetMyDetailQuestionRequest = "GET_QUIZ_DETAILS_REQUEST";
         public const string GetMyDetailQuestionResponse = "GET_QUIZ_DETAILS_RESPONSE";
@@ -32,6 +30,9 @@ namespace QUIZLIVE.shared.Messages
         public const string StartGameResponse = "START_GAME_RESPONSE";
         public const string GameStarted = "GAME_STARTED";
         public const string QuestionData = "QUESTION_DATA";
+        public const string SubmitAnswerRequest = "SUBMIT_ANSWER_REQUEST";
+        public const string SubmitAnswerResponse = "SUBMIT_ANSWER_RESPONSE";
+        public const string GameFinished = "GAME_FINISHED";
 
     }
 }

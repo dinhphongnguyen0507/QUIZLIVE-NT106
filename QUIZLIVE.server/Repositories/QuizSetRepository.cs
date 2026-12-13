@@ -61,7 +61,7 @@ namespace QUIZLIVE.server.Repositories
         QuizSetId,
         Title,
         Description,
-         CreatedAt
+         CreateAt AS CreatedAT
         FROM dbo.QuizSets
         WHERE HostId = @HostId
         ORDER BY CreatedAt DESC;
@@ -226,6 +226,74 @@ namespace QUIZLIVE.server.Repositories
             }
 
             return danhSach;
+        }
+        public Dictionary<int, string> GetCorrectOptionsForQuizSet(int quizSetId)
+        {
+            string sql = @"
+        SELECT
+            QuestionId,
+            DapAn,
+            optionA,
+            optionB,
+            optionC,
+            optionD
+        FROM dbo.Question
+        WHERE QuizSetId = @QuizSetId";
+
+            Dictionary<int, string> dapAnDung = new();
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizSetId;
+
+            connection.Open();
+
+            using SqlDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int questionId = reader.GetInt32(
+                    reader.GetOrdinal("QuestionId"));
+
+                string dapAn = reader.GetString(
+                    reader.GetOrdinal("DapAn")).Trim();
+
+                string[] cacLuaChon =
+                {
+            reader.GetString(reader.GetOrdinal("optionA")).Trim(),
+            reader.GetString(reader.GetOrdinal("optionB")).Trim(),
+            reader.GetString(reader.GetOrdinal("optionC")).Trim(),
+            reader.GetString(reader.GetOrdinal("optionD")).Trim()
+        };
+
+                string[] kyHieu = { "A", "B", "C", "D" };
+                string dapAnDungCuaCau = "";
+
+                for (int i = 0; i < 4; i++)
+                {
+                   
+                    if (dapAn.Equals(
+                            kyHieu[i],
+                            StringComparison.OrdinalIgnoreCase)
+                        || dapAn.Equals(
+                            cacLuaChon[i],
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        dapAnDungCuaCau = kyHieu[i];
+                        break;
+                    }
+                }
+
+                if (dapAnDungCuaCau == "")
+                {
+                    throw new InvalidOperationException(
+                        $"Đáp án đúng của câu hỏi {questionId} không khớp với A, B, C hoặc D.");
+                }
+
+                dapAnDung.Add(questionId, dapAnDungCuaCau);
+            }
+            return dapAnDung;
         }
     }
 }

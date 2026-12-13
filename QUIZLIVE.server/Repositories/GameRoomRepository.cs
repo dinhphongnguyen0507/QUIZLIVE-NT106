@@ -147,5 +147,25 @@ namespace QUIZLIVE.server.Repositories
 
             return Convert.ToInt32(ketQua);
         }
+        public bool FinishRoom(int roomId)
+        {
+            string sql = @"
+        UPDATE dbo.GameRooms
+        SET Status = 'Finished'
+        WHERE RoomId = @RoomId
+          AND Status = 'Playing'";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+
+            using SqlCommand command = new SqlCommand(sql, connection);
+
+            command.Parameters.Add("@RoomId", SqlDbType.Int).Value = roomId;
+
+            connection.Open();
+
+            int soDong = command.ExecuteNonQuery();
+
+            return soDong > 0;
+        }
     }
 }
