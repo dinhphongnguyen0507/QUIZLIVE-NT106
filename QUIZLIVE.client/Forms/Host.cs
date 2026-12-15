@@ -1,9 +1,11 @@
-﻿using QUIZLIVE.shared.BoCauHoi;
+using QUIZLIVE.shared.BoCauHoi;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using QUIZLIVE.client.Services;
@@ -18,19 +20,40 @@ namespace QUIZLIVE.client.Forms
         private readonly AuthResponse _thongTinHost;
        
         private Form _currentChildForm = null;
+        private Bitmap? _hostBackgroundImage;
         public Host( ClientNetworkService networkService,AuthResponse thongTinHost)
         {
             InitializeComponent();
+            InitializeHostBackground();
 
             _networkService = networkService;
             _thongTinHost = thongTinHost;
 
             Text = $"QuizLive - Host: {_thongTinHost.FullName}";
+            lblHostName.Text = $"Xin chào, {_thongTinHost.FullName}";
         }
 
         public Host()
         {
             InitializeComponent();
+            InitializeHostBackground();
+        }
+
+        private void InitializeHostBackground()
+        {
+            _hostBackgroundImage = Properties.Resources.background_host;
+
+            PropertyInfo? prop = typeof(Control).GetProperty(
+                "DoubleBuffered",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            prop?.SetValue(panelContent, true);
+            prop?.SetValue(layoutWelcome, true);
+
+            panelContent.Resize += (s, e) =>
+            {
+                CenterChildForm();
+                panelContent.Invalidate();
+            };
         }
 
         private void pictureBox1_Click(object sender, EventArgs e)
@@ -82,23 +105,88 @@ namespace QUIZLIVE.client.Forms
 
         private void panelContent_Paint(object sender, PaintEventArgs e)
         {
-                
+            if (_hostBackgroundImage == null ||
+                panelContent.ClientSize.Width <= 0 ||
+                panelContent.ClientSize.Height <= 0)
+                return;
+
+            float scale = Math.Min(
+                (float)panelContent.ClientSize.Width / _hostBackgroundImage.Width,
+                (float)panelContent.ClientSize.Height / _hostBackgroundImage.Height);
+
+            int drawW = Math.Max(1, (int)Math.Round(_hostBackgroundImage.Width * scale));
+            int drawH = Math.Max(1, (int)Math.Round(_hostBackgroundImage.Height * scale));
+            int drawX = (panelContent.ClientSize.Width - drawW) / 2;
+            int drawY = (panelContent.ClientSize.Height - drawH) / 2;
+
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.SmoothingMode = SmoothingMode.HighQuality;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            e.Graphics.CompositingQuality = CompositingQuality.HighQuality;
+            e.Graphics.DrawImage(_hostBackgroundImage, new Rectangle(drawX, drawY, drawW, drawH));
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _hostBackgroundImage?.Dispose();
+            _hostBackgroundImage = null;
+            base.OnFormClosed(e);
+        }
+
+        private void CenterChildForm()
+        {
+            if (_currentChildForm == null || _currentChildForm.IsDisposed)
+                return;
+
+            int x = Math.Max(0, (panelContent.ClientSize.Width - _currentChildForm.Width) / 2);
+            int y = Math.Max(0, (panelContent.ClientSize.Height - _currentChildForm.Height) / 2);
+            _currentChildForm.Location = new Point(x, y);
         }
 
         private void MoForm(Form childForm)
         {
             if (_currentChildForm != null)
             {
-                _currentChildForm.Close();
+                Form oldForm = _currentChildForm;
+                _currentChildForm = null;
+                oldForm.Close();
             }
+
             _currentChildForm = childForm;
             childForm.TopLevel = false;
             childForm.FormBorderStyle = FormBorderStyle.None;
-            childForm.Dock = DockStyle.Fill;
+            childForm.Dock = DockStyle.None;
+            childForm.Anchor = AnchorStyles.None;
+            childForm.FormClosed += (s, e) =>
+            {
+                if (ReferenceEquals(_currentChildForm, childForm) && !IsDisposed)
+                {
+                    _currentChildForm = null;
+                    panelContent.Controls.Clear();
+                    panelContent.Controls.Add(layoutWelcome);
+                    panelContent.Invalidate();
+                }
+            };
 
             panelContent.Controls.Clear();
             panelContent.Controls.Add(childForm);
+            CenterChildForm();
             childForm.Show();
+            panelContent.Invalidate();
+        }
+
+        private void DangXuatBtn_Click(object? sender, EventArgs e)
+        {
+            DialogResult confirm = MessageBox.Show(
+                "Bạn có chắc muốn đăng xuất khỏi tài khoản Host không?",
+                "Xác nhận đăng xuất",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm == DialogResult.Yes)
+            {
+                Close();
+            }
         }
 
         private void RankingBtn_Click(object sender, EventArgs e)

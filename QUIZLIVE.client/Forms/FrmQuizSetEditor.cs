@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -47,7 +47,7 @@ namespace QUIZLIVE.client.Forms
 
         private void btnBack_Click(object sender, EventArgs e)
         {
-
+            Close();
         }
 
         private void pnlCard_Paint(object sender, PaintEventArgs e)

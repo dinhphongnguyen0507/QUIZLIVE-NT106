@@ -19,138 +19,90 @@ namespace QUIZLIVE.client.Forms
         #region Windows Form Designer generated code
         private void InitializeComponent()
         {
-            layoutRoot = new TableLayoutPanel();
-            pnlHeader = new Panel();
-            lblTitle = new Label();
-            lblSubtitle = new Label();
             dgvLeaderboard = new DataGridView();
-            pnlFooter = new Panel();
             btnClose = new Button();
-            layoutRoot.SuspendLayout();
-            pnlHeader.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvLeaderboard).BeginInit();
-            pnlFooter.SuspendLayout();
             SuspendLayout();
-
-            // layoutRoot
-            layoutRoot.Name = "layoutRoot";
-            layoutRoot.Dock = DockStyle.Fill;
-            layoutRoot.ColumnCount = 1;
-            layoutRoot.RowCount = 3;
-            layoutRoot.BackColor = Color.FromArgb(244, 242, 248);
-            layoutRoot.Padding = new Padding(20);
-            layoutRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 96F));
-            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
-
-            // pnlHeader
-            pnlHeader.Name = "pnlHeader";
-            pnlHeader.Dock = DockStyle.Fill;
-            pnlHeader.BackColor = Color.FromArgb(70, 23, 143);
-            pnlHeader.Padding = new Padding(20, 12, 20, 12);
-            pnlHeader.Margin = new Padding(0, 0, 0, 14);
-
-            // lblTitle
-            lblTitle.Name = "lblTitle";
-            lblTitle.Dock = DockStyle.Top;
-            lblTitle.Height = 42;
-            lblTitle.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblTitle.ForeColor = Color.White;
-            lblTitle.Text = "BẢNG XẾP HẠNG TRẬN ĐẤU";
-            lblTitle.TextAlign = ContentAlignment.MiddleLeft;
-
-            // lblSubtitle
-            lblSubtitle.Name = "lblSubtitle";
-            lblSubtitle.Dock = DockStyle.Fill;
-            lblSubtitle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            lblSubtitle.ForeColor = Color.FromArgb(222, 207, 255);
-            lblSubtitle.Text = "QuizLive";
-            lblSubtitle.TextAlign = ContentAlignment.MiddleLeft;
-            lblSubtitle.AutoEllipsis = true;
-
-            pnlHeader.Controls.Add(lblSubtitle);
-            pnlHeader.Controls.Add(lblTitle);
 
             // dgvLeaderboard
             dgvLeaderboard.Name = "dgvLeaderboard";
-            dgvLeaderboard.Dock = DockStyle.Fill;
-            dgvLeaderboard.BackgroundColor = Color.White;
+            dgvLeaderboard.Dock = DockStyle.None;
+            dgvLeaderboard.Anchor = AnchorStyles.None;
+            dgvLeaderboard.Location = new Point(78, 263);
+            dgvLeaderboard.Size = new Size(868, 224);
+            dgvLeaderboard.BackgroundColor = Color.FromArgb(70, 17, 161);
             dgvLeaderboard.BorderStyle = BorderStyle.None;
+            dgvLeaderboard.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dgvLeaderboard.GridColor = Color.FromArgb(98, 30, 198);
             dgvLeaderboard.AllowUserToAddRows = false;
             dgvLeaderboard.AllowUserToDeleteRows = false;
             dgvLeaderboard.AllowUserToResizeRows = false;
+            dgvLeaderboard.AllowUserToResizeColumns = false;
             dgvLeaderboard.AutoGenerateColumns = false;
             dgvLeaderboard.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvLeaderboard.ColumnHeadersHeight = 46;
-            dgvLeaderboard.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvLeaderboard.EnableHeadersVisualStyles = false;
             dgvLeaderboard.ReadOnly = true;
             dgvLeaderboard.RowHeadersVisible = false;
             dgvLeaderboard.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvLeaderboard.MultiSelect = false;
-            dgvLeaderboard.RowTemplate.Height = 44;
-            dgvLeaderboard.GridColor = Color.FromArgb(230, 226, 240);
+            dgvLeaderboard.EnableHeadersVisualStyles = false;
+            dgvLeaderboard.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            dgvLeaderboard.ColumnHeadersHeight = 36;
+            dgvLeaderboard.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
 
-            dgvLeaderboard.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(93, 46, 168);
-            dgvLeaderboard.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            dgvLeaderboard.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(54, 12, 130);
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(255, 224, 102);
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(54, 12, 130);
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.FromArgb(255, 224, 102);
 
-            dgvLeaderboard.DefaultCellStyle.Font = new Font("Segoe UI", 11.5F);
-            dgvLeaderboard.DefaultCellStyle.ForeColor = Color.FromArgb(35, 27, 49);
-            dgvLeaderboard.DefaultCellStyle.SelectionBackColor = Color.FromArgb(228, 220, 247);
-            dgvLeaderboard.DefaultCellStyle.SelectionForeColor = Color.FromArgb(35, 27, 49);
+            dgvLeaderboard.DefaultCellStyle.BackColor = Color.FromArgb(70, 17, 161);
+            dgvLeaderboard.DefaultCellStyle.ForeColor = Color.White;
+            dgvLeaderboard.DefaultCellStyle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            dgvLeaderboard.DefaultCellStyle.SelectionBackColor = Color.FromArgb(108, 40, 212);
+            dgvLeaderboard.DefaultCellStyle.SelectionForeColor = Color.White;
 
-            // pnlFooter
-            pnlFooter.Name = "pnlFooter";
-            pnlFooter.Dock = DockStyle.Fill;
-            pnlFooter.Margin = new Padding(0, 12, 0, 0);
+            dgvLeaderboard.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(79, 21, 176);
+            dgvLeaderboard.AlternatingRowsDefaultCellStyle.ForeColor = Color.White;
+            dgvLeaderboard.AlternatingRowsDefaultCellStyle.SelectionBackColor = Color.FromArgb(108, 40, 212);
+            dgvLeaderboard.AlternatingRowsDefaultCellStyle.SelectionForeColor = Color.White;
+
+            dgvLeaderboard.RowTemplate.Height = 36;
 
             // btnClose
             btnClose.Name = "btnClose";
-            btnClose.Dock = DockStyle.Right;
-            btnClose.Width = 170;
-            btnClose.BackColor = Color.FromArgb(70, 23, 143);
-            btnClose.ForeColor = Color.White;
-            btnClose.Font = new Font("Segoe UI", 11.5F, FontStyle.Bold);
-            btnClose.FlatStyle = FlatStyle.Flat;
-            btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.Cursor = Cursors.Hand;
             btnClose.Text = "Đóng";
+            btnClose.Location = new Point(824, 518);
+            btnClose.Size = new Size(124, 38);
+            btnClose.BackColor = Color.FromArgb(88, 24, 178);
+            btnClose.ForeColor = Color.White;
+            btnClose.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnClose.FlatStyle = FlatStyle.Flat;
+            btnClose.FlatAppearance.BorderColor = Color.FromArgb(255, 212, 59);
+            btnClose.FlatAppearance.BorderSize = 2;
+            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(124, 52, 218);
+            btnClose.FlatAppearance.MouseDownBackColor = Color.FromArgb(68, 16, 146);
+            btnClose.Cursor = Cursors.Hand;
             btnClose.Click += btnClose_Click;
-            pnlFooter.Controls.Add(btnClose);
 
-            layoutRoot.Controls.Add(pnlHeader, 0, 0);
-            layoutRoot.Controls.Add(dgvLeaderboard, 0, 1);
-            layoutRoot.Controls.Add(pnlFooter, 0, 2);
-
-            // Form
+            // FrmHostLeaderboard
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            BackColor = Color.FromArgb(244, 242, 248);
-            ClientSize = new Size(920, 620);
-            Controls.Add(layoutRoot);
-            Font = new Font("Segoe UI", 10F);
-            MinimumSize = new Size(760, 520);
-            Name = "FrmHostLeaderboard";
+            BackColor = Color.FromArgb(46, 12, 118);
+            ClientSize = new Size(1024, 576);
+            MinimumSize = new Size(880, 520);
             StartPosition = FormStartPosition.CenterScreen;
+            Name = "FrmHostLeaderboard";
             Text = "QuizLive - Bảng xếp hạng (Host)";
+            Controls.Add(dgvLeaderboard);
+            Controls.Add(btnClose);
 
-            pnlFooter.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvLeaderboard).EndInit();
-            pnlHeader.ResumeLayout(false);
-            layoutRoot.ResumeLayout(false);
             ResumeLayout(false);
         }
         #endregion
 
-        private TableLayoutPanel layoutRoot;
-        private Panel pnlHeader;
-        private Label lblTitle;
-        private Label lblSubtitle;
         private DataGridView dgvLeaderboard;
-        private Panel pnlFooter;
         private Button btnClose;
     }
 }

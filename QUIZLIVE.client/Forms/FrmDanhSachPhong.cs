@@ -41,24 +41,30 @@ namespace QUIZLIVE.client.Forms
             dgvDanhSachPhong.RowHeadersVisible = false;
             dgvDanhSachPhong.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvDanhSachPhong.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvDanhSachPhong.RowTemplate.Height = 40;
+            dgvDanhSachPhong.RowTemplate.Height = 44;
             dgvDanhSachPhong.Columns.Clear();
 
-            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            var colRoomName = new DataGridViewTextBoxColumn
             {
                 Name = "colRoomName",
-                HeaderText = "Tên phòng",
-                DataPropertyName = "RoomName"
-            });
+                HeaderText = "Tên bộ câu hỏi",
+                DataPropertyName = "RoomName",
+                FillWeight = 50
+            };
+            colRoomName.DefaultCellStyle.Padding = new Padding(10, 0, 0, 0);
+            colRoomName.DefaultCellStyle.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
+            dgvDanhSachPhong.Columns.Add(colRoomName);
 
-           
-
-            dgvDanhSachPhong.Columns.Add(new DataGridViewTextBoxColumn
+            var colTrangThai = new DataGridViewTextBoxColumn
             {
                 Name = "colTrangThai",
                 HeaderText = "Trạng thái",
-                DataPropertyName = "trangthaiState"
-            });
+                DataPropertyName = "trangthaiState",
+                FillWeight = 20
+            };
+            colTrangThai.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            colTrangThai.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgvDanhSachPhong.Columns.Add(colTrangThai);
 
             OptionStart();
             OptionManage();
@@ -80,8 +86,16 @@ namespace QUIZLIVE.client.Forms
                 HeaderText = "Bắt đầu",
                 Text = "Bắt đầu",
                 UseColumnTextForButtonValue = true,
-                Width = 100
+                FlatStyle = FlatStyle.Flat,
+                FillWeight = 15
             };
+            btnStart.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            btnStart.DefaultCellStyle.BackColor = System.Drawing.Color.FromArgb(70, 23, 143);
+            btnStart.DefaultCellStyle.ForeColor = System.Drawing.Color.White;
+            btnStart.DefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(93, 46, 168);
+            btnStart.DefaultCellStyle.SelectionForeColor = System.Drawing.Color.White;
+            btnStart.DefaultCellStyle.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            btnStart.DefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
 
             dgvDanhSachPhong.Columns.Add(btnStart);
         }
@@ -93,8 +107,17 @@ namespace QUIZLIVE.client.Forms
                 HeaderText = "Thao tác",
                 Text = "Manage",
                 UseColumnTextForButtonValue = true,
-                Width = 90
+                FlatStyle = FlatStyle.Flat,
+                FillWeight = 15
             };
+            btnManage.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            btnManage.DefaultCellStyle.BackColor = System.Drawing.Color.FromArgb(19, 104, 206);
+            btnManage.DefaultCellStyle.ForeColor = System.Drawing.Color.White;
+            btnManage.DefaultCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(30, 120, 224);
+            btnManage.DefaultCellStyle.SelectionForeColor = System.Drawing.Color.White;
+            btnManage.DefaultCellStyle.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            btnManage.DefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
+
             dgvDanhSachPhong.Columns.Add(btnManage);
         }
 

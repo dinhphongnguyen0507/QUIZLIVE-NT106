@@ -1,4 +1,4 @@
-﻿using QUIZLIVE.client.Services;
+using QUIZLIVE.client.Services;
 using QUIZLIVE.shared.BoCauHoi;
 using QUIZLIVE.shared.Messages;
 using System;
@@ -62,11 +62,23 @@ namespace QUIZLIVE.client.Forms
                 bangQuestionListView.DataSource = new System.ComponentModel.BindingList<ChiTietCauHoi>(_currentQuiz.listCauHoi);
             }
             // Tam thoi xoa TimeLimit!
-            if (bangQuestionListView.Columns["TimeLimit"] != null)
+            if (bangQuestionListView.Columns["TimeLimit"] is DataGridViewColumn timeCol)
             {
-                bangQuestionListView.Columns["TimeLimit"].Visible = false;
+                timeCol.Visible = false;
             }
+            SetColumnHeader("CauHoi", "Câu hỏi");
+            SetColumnHeader("OptionA", "Đáp án A");
+            SetColumnHeader("OptionB", "Đáp án B");
+            SetColumnHeader("OptionC", "Đáp án C");
+            SetColumnHeader("OptionD", "Đáp án D");
+            SetColumnHeader("DapAn", "Đáp án đúng");
 
+        }
+
+        private void SetColumnHeader(string columnName, string headerText)
+        {
+            if (bangQuestionListView.Columns[columnName] is DataGridViewColumn col)
+                col.HeaderText = headerText;
         }
 
         private void BtnAdd_Click(object sender, EventArgs e)
@@ -90,10 +102,10 @@ namespace QUIZLIVE.client.Forms
             };
             _currentQuiz.listCauHoi.Add(quiz);
 
-            bangQuestionListView.DataSource = null;
-            bangQuestionListView.DataSource = _currentQuiz.listCauHoi;
+            LamMoiBangData();
 
             txtCauHoi.Clear(); txtDapAnA.Clear(); txtDapAnB.Clear(); txtDapAnC.Clear(); txtDapAnD.Clear();
+            txtDapAn.Clear();
             txtCauHoi.Focus();
         }
 
