@@ -40,6 +40,12 @@ namespace QUIZLIVE.client.Forms
 
             SetupColumns();
             LoadResults(allResults ?? new List<PlayerResult>(), cleanName);
+
+            Shown += (s, e) =>
+            {
+                dgvLeaderboard.ClearSelection();
+                dgvLeaderboard.CurrentCell = null;
+            };
         }
 
         private void SetupColumns()

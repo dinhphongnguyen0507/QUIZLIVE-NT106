@@ -63,6 +63,13 @@ namespace QUIZLIVE.client.Forms
             {
                 PositionOverlayControls();
                 dgvLeaderboard.ClearSelection();
+                dgvLeaderboard.CurrentCell = null;
+            };
+
+            Shown += (s, e) =>
+            {
+                dgvLeaderboard.ClearSelection();
+                dgvLeaderboard.CurrentCell = null;
             };
 
             Resize += (s, e) =>

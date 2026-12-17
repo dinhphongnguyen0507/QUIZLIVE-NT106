@@ -35,6 +35,10 @@ namespace QUIZLIVE.shared.Messages
         public const string GameFinished = "GAME_FINISHED";
         public const string GameResults = "GAME_RESULTS";
         public const string LeaderboardUpdated = "LEADERBOARD_UPDATED";
+        public const string GetMatchHistoryRequest = "GET_MATCH_HISTORY_REQUEST";
+        public const string GetMatchHistoryResponse = "GET_MATCH_HISTORY_RESPONSE";
+        public const string GetMatchResultsRequest = "GET_MATCH_RESULTS_REQUEST";
+        public const string GetMatchResultsResponse = "GET_MATCH_RESULTS_RESPONSE";
 
     }
 }

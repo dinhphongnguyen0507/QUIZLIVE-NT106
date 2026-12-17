@@ -193,13 +193,76 @@ namespace QUIZLIVE.client.Forms
             }
         }
 
-        private void RankingBtn_Click(object sender, EventArgs e)
+        private async void RankingBtn_Click(object sender, EventArgs e)
         {
-            MessageBox.Show(
-                "Bảng xếp hạng chi tiết sẽ tự động hiển thị ngay sau khi trận đấu kết thúc.",
-                "Lịch sử & Xếp hạng",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            if (_networkService == null)
+            {
+                MessageBox.Show("Không tìm thấy kết nối Server!");
+                return;
+            }
+
+            RankingBtn.Enabled = false;
+
+            try
+            {
+                NetworkMessage request = new NetworkMessage
+                {
+                    Type = MessageTypes.GetMatchHistoryRequest,
+                    Data = ProtocolJson.ToElement(new { })
+                };
+
+                NetworkMessage response =
+                    await _networkService.SendRequestAsync(
+                        request,
+                        MessageTypes.GetMatchHistoryResponse
+                    );
+
+                if (response.Type == MessageTypes.Error)
+                {
+                    AuthResponse? loi =
+                        ProtocolJson.ReadData<AuthResponse>(response.Data);
+
+                    MessageBox.Show(
+                        loi?.Message ?? "Không thể tải lịch sử trận đấu."
+                    );
+                    return;
+                }
+
+                if (response.Type != MessageTypes.GetMatchHistoryResponse)
+                {
+                    MessageBox.Show("Phản hồi từ Server không hợp lệ!");
+                    return;
+                }
+
+                GetMatchHistoryResponse? ketQua =
+                    ProtocolJson.ReadData<GetMatchHistoryResponse>(response.Data);
+
+                if (ketQua == null || !ketQua.Success)
+                {
+                    MessageBox.Show(
+                        ketQua?.Message ?? "Không thể tải lịch sử trận đấu!"
+                    );
+                    return;
+                }
+
+                FrmLichSuTranDau frmHistory =
+                    new FrmLichSuTranDau(ketQua.Matches, _networkService);
+                frmHistory.Show(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Lỗi khi tải lịch sử trận đấu:\n" + ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    RankingBtn.Enabled = true;
+            }
         }
 
 

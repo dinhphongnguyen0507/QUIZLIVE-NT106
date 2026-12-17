@@ -293,11 +293,15 @@ namespace QUIZLIVE.server
                                 break;
                             }
                             Dictionary<int, string> dapAnDung = quizSetRepository.GetCorrectOptionsForQuizSet(quizSetId.Value);
+                            int questionTimeLimit = (data.TimeLimitSeconds >= 5 && data.TimeLimitSeconds <= 120)
+                                ? data.TimeLimitSeconds
+                                : DefaultQuestionTimeSeconds;
+
                             List<QuestionMessage> danhSachCauHoi =
                                 quizSetRepository.GetQuestionsForRoom(
                                     quizSetId.Value,
                                     data.RoomId,
-                                    DefaultQuestionTimeSeconds);
+                                    questionTimeLimit);
                             if (danhSachCauHoi.Count == 0)
                             {
                                 result = new StartGameResponse
@@ -307,6 +311,20 @@ namespace QUIZLIVE.server
                                 };
 
                                 break;
+                            }
+                            if (data.ShuffleQuestions && danhSachCauHoi.Count > 1)
+                            {
+                                for (int i = danhSachCauHoi.Count - 1; i > 0; i--)
+                                {
+                                    int j = Random.Shared.Next(i + 1);
+                                    (danhSachCauHoi[i], danhSachCauHoi[j]) = (danhSachCauHoi[j], danhSachCauHoi[i]);
+                                }
+
+                                for (int i = 0; i < danhSachCauHoi.Count; i++)
+                                {
+                                    danhSachCauHoi[i].QuestionIndex = i + 1;
+                                    danhSachCauHoi[i].TotalQuestions = danhSachCauHoi.Count;
+                                }
                             }
                             bool daBatDau = gameRoomRepository.StartRoom(data.RoomId);
 
@@ -477,6 +495,87 @@ namespace QUIZLIVE.server
                                 $"da tai {danhSach.Count} bo cau hoi."
                             );
 
+                            break;
+                        }
+                    case MessageTypes.GetMatchHistoryRequest:
+                        {
+                            responseType = MessageTypes.GetMatchHistoryResponse;
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new GetMatchHistoryResponse
+                                {
+                                    Success = false,
+                                    Message = "Bạn chưa đăng nhập Host."
+                                };
+                                break;
+                            }
+
+                            List<MatchHistoryItem> matches =
+                                gameResultRepository.GetMatchHistoryByHost(hostIdDangNhap.Value);
+
+                            result = new GetMatchHistoryResponse
+                            {
+                                Success = true,
+                                Message = "Tải lịch sử trận đấu thành công.",
+                                Matches = matches
+                            };
+
+                            WriteLog($"HostId = {hostIdDangNhap.Value} da tai {matches.Count} tran dau trong lich su.");
+                            break;
+                        }
+                    case MessageTypes.GetMatchResultsRequest:
+                        {
+                            responseType = MessageTypes.GetMatchResultsResponse;
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new GetMatchResultsResponse
+                                {
+                                    Success = false,
+                                    Message = "Bạn chưa đăng nhập Host."
+                                };
+                                break;
+                            }
+
+                            GetMatchResultsRequest? data =
+                                ProtocolJson.ReadData<GetMatchResultsRequest>(request.Data);
+
+                            if (data == null || data.RoomId <= 0)
+                            {
+                                result = new GetMatchResultsResponse
+                                {
+                                    Success = false,
+                                    Message = "Mã phòng không hợp lệ."
+                                };
+                                break;
+                            }
+
+                            var match = gameResultRepository.GetMatchResultsForHost(
+                                data.RoomId,
+                                hostIdDangNhap.Value);
+
+                            if (!match.HasValue)
+                            {
+                                result = new GetMatchResultsResponse
+                                {
+                                    Success = false,
+                                    Message = "Không tìm thấy trận đấu hoặc bạn không có quyền xem."
+                                };
+                                break;
+                            }
+
+                            result = new GetMatchResultsResponse
+                            {
+                                Success = true,
+                                Message = "Tải bảng xếp hạng thành công.",
+                                RoomId = data.RoomId,
+                                QuizTitle = match.Value.QuizTitle,
+                                Pin = match.Value.Pin,
+                                Results = match.Value.Results
+                            };
+
+                            WriteLog($"HostId = {hostIdDangNhap.Value} da xem lich su RoomId = {data.RoomId}.");
                             break;
                         }
                     case MessageTypes.GetMyDetailQuestionRequest:
@@ -1153,7 +1252,14 @@ namespace QUIZLIVE.server
                         new GameResultsMessage
                         {
                             RoomId = item.RoomId,
-                            Results = item.Results
+                            Results = item.Results,
+                            QuestionIndex = item.QuestionIndex,
+                            TotalQuestions = item.TotalQuestions,
+                            CurrentQuestionText = item.CurrentQuestionText,
+                            TimeLimitSeconds = item.TimeLimitSeconds,
+                            RemainingSeconds = item.RemainingSeconds,
+                            AnsweredCount = item.AnsweredCount,
+                            TotalPlayers = item.TotalPlayers
                         })
                 };
 

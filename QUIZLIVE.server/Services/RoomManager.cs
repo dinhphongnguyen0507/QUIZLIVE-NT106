@@ -477,10 +477,38 @@ namespace QUIZLIVE.server.Services
                 if (!_rooms.TryGetValue(roomId, out var room) || room.HostConnection == null)
                     return null;
 
+                QuestionMessage? currentQuestion =
+                    room.CurrentQuestionIndex >= 0 && room.CurrentQuestionIndex < room.Questions.Count
+                        ? room.Questions[room.CurrentQuestionIndex]
+                        : null;
+
+                int questionIndex = currentQuestion?.QuestionIndex ?? 0;
+                int totalQuestions = currentQuestion?.TotalQuestions ?? room.Questions.Count;
+                string questionText = currentQuestion?.QuestionText ?? "";
+                int timeLimitSeconds = currentQuestion?.TimeLimitSeconds ?? 0;
+
+                int remainingSeconds = 0;
+                if (currentQuestion != null && !room.IsFinished && timeLimitSeconds > 0)
+                {
+                    double elapsed = (DateTime.UtcNow - room.CurrentQuestionStartedUtc).TotalSeconds;
+                    remainingSeconds = Math.Max(0, (int)Math.Ceiling(timeLimitSeconds - elapsed));
+                }
+
+                int answeredCount = currentQuestion != null
+                    ? room.Players.Count(p => p.AnsweredQuestionIds.Contains(currentQuestion.QuestionId))
+                    : 0;
+
                 return new LeaderboardUpdateNotification(
                     roomId,
                     room.HostConnection,
-                    BuildRankedResults(room));
+                    BuildRankedResults(room),
+                    questionIndex,
+                    totalQuestions,
+                    questionText,
+                    timeLimitSeconds,
+                    remainingSeconds,
+                    answeredCount,
+                    room.Players.Count);
             }
         }
 
@@ -532,7 +560,14 @@ namespace QUIZLIVE.server.Services
     public sealed record LeaderboardUpdateNotification(
         int RoomId,
         ClientConnection HostConnection,
-        List<PlayerResult> Results
+        List<PlayerResult> Results,
+        int QuestionIndex,
+        int TotalQuestions,
+        string CurrentQuestionText,
+        int TimeLimitSeconds,
+        int RemainingSeconds,
+        int AnsweredCount,
+        int TotalPlayers
     );
 
 }

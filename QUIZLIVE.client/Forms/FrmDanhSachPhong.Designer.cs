@@ -87,6 +87,8 @@ namespace QUIZLIVE.client.Forms
             dgvDanhSachPhong.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(93, 46, 168);
             dgvDanhSachPhong.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             dgvDanhSachPhong.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            dgvDanhSachPhong.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(93, 46, 168);
+            dgvDanhSachPhong.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
             dgvDanhSachPhong.ColumnHeadersHeight = 44;
             dgvDanhSachPhong.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvDanhSachPhong.DefaultCellStyle.Font = new Font("Segoe UI", 10.5F);

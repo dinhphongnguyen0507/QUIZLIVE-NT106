@@ -148,6 +148,8 @@ namespace QUIZLIVE.client.Forms
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             dgvLeaderboard.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(93, 46, 168);
+            dgvLeaderboard.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
 
             dgvLeaderboard.DefaultCellStyle.Font = new Font("Segoe UI", 11F);
             dgvLeaderboard.DefaultCellStyle.ForeColor = Color.FromArgb(35, 27, 49);

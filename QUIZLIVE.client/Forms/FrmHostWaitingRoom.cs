@@ -2,6 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Windows.Forms;
 using QUIZLIVE.client.Services;
 using QUIZLIVE.shared.BoCauHoi;
@@ -17,8 +20,12 @@ namespace QUIZLIVE.client.Forms
         private int _roomId;
         private readonly ClientNetworkService? _networkService;
         private readonly List<string> _danhSachPlayer = new();
+        private readonly System.Windows.Forms.Timer _liveTimer;
         private bool _hasLiveLeaderboard;
         private bool _leaderboardShown;
+        private int _liveCurrentQuestionIndex;
+        private int _liveQuestionDurationMs = 10000;
+        private DateTime _liveQuestionEndUtc;
 
         public FrmHostWaitingRoom()
             : this("Bộ câu hỏi", "------")
@@ -42,6 +49,13 @@ namespace QUIZLIVE.client.Forms
             StartPosition = FormStartPosition.CenterScreen;
 
             KeyPreview = true;
+
+            cboTimeLimit.SelectedIndex = 0;
+            lblLanAddress.Text = $"{GetLocalLanIp()} : 5000";
+
+            _liveTimer = new System.Windows.Forms.Timer { Interval = 100 };
+            _liveTimer.Tick += (s, e) => RefreshLiveCountdownVisuals();
+            pnlLiveTimerTrack.Resize += (s, e) => RefreshLiveCountdownVisuals();
 
             btnClose.Click += (s, e) => Close();
             btnCopyPin.Click += BtnCopyPin_Click;
@@ -104,6 +118,8 @@ namespace QUIZLIVE.client.Forms
                     return;
 
                 SetPlayerRankings(data.Results);
+                if (data.TotalQuestions > 0)
+                    UpdateLiveMatchPanel(data);
                 return;
             }
 
@@ -125,12 +141,121 @@ namespace QUIZLIVE.client.Forms
             }
         }
 
+        private static string GetLocalLanIp()
+        {
+            try
+            {
+                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up ||
+                        ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                        continue;
+
+                    foreach (UnicastIPAddressInformation addr in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (addr.Address.AddressFamily == AddressFamily.InterNetwork &&
+                            !IPAddress.IsLoopback(addr.Address))
+                        {
+                            return addr.Address.ToString();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return "127.0.0.1";
+        }
+
+        private void SwitchToLiveMode()
+        {
+            pnlWaitingView.Visible = false;
+            pnlLiveView.Visible = true;
+            lblJoinTitle.Text = "TIẾN ĐỘ TRẬN ĐẤU";
+            lblRoomStateBadge.Text = "● ĐANG THI ĐẤU";
+            lblRoomStateBadge.ForeColor = Color.FromArgb(255, 92, 168);
+            lblRoomStateBadge.BackColor = Color.FromArgb(54, 23, 41);
+        }
+
+        private void UpdateLiveMatchPanel(GameResultsMessage data)
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(() => UpdateLiveMatchPanel(data)));
+                return;
+            }
+
+            SwitchToLiveMode();
+
+            lblLiveQuestionProgress.Text = $"Câu {data.QuestionIndex} / {data.TotalQuestions}";
+            lblLiveQuestionPreview.Text = string.IsNullOrWhiteSpace(data.CurrentQuestionText)
+                ? "Đang phát câu hỏi..."
+                : data.CurrentQuestionText;
+            lblLiveAnswered.Text = $"{data.AnsweredCount} / {data.TotalPlayers} người";
+
+            if (data.QuestionIndex > 0 && data.QuestionIndex != _liveCurrentQuestionIndex)
+            {
+                _liveCurrentQuestionIndex = data.QuestionIndex;
+                _liveQuestionDurationMs = Math.Max(1000, data.TimeLimitSeconds * 1000);
+                _liveQuestionEndUtc = DateTime.UtcNow.AddSeconds(Math.Max(0, data.RemainingSeconds));
+                RefreshLiveCountdownVisuals();
+                _liveTimer.Start();
+            }
+        }
+
+        private void RefreshLiveCountdownVisuals()
+        {
+            if (IsDisposed || Disposing || !pnlLiveView.Visible)
+                return;
+
+            double remainingMs = Math.Clamp(
+                (_liveQuestionEndUtc - DateTime.UtcNow).TotalMilliseconds,
+                0,
+                _liveQuestionDurationMs);
+
+            int displaySeconds = (int)Math.Ceiling(remainingMs / 1000.0);
+            bool urgent = displaySeconds <= 3 && displaySeconds > 0;
+
+            lblLiveTimer.Text = $"{displaySeconds}s";
+            lblLiveTimer.ForeColor = urgent
+                ? Color.FromArgb(255, 82, 82)
+                : Color.FromArgb(255, 213, 79);
+            pnlLiveTimerFill.BackColor = urgent
+                ? Color.FromArgb(255, 82, 82)
+                : Color.FromArgb(218, 20, 145);
+
+            int trackWidth = pnlLiveTimerTrack.ClientSize.Width;
+            double ratio = _liveQuestionDurationMs > 0
+                ? remainingMs / _liveQuestionDurationMs
+                : 0;
+            pnlLiveTimerFill.Width = Math.Clamp(
+                (int)Math.Round(trackWidth * ratio),
+                0,
+                trackWidth);
+
+            if (remainingMs <= 0)
+                _liveTimer.Stop();
+        }
+
         private void ShowLeaderboardOnUiThread(GameResultsMessage data)
         {
             if (IsDisposed || Disposing || _leaderboardShown)
                 return;
 
             _leaderboardShown = true;
+            _liveTimer.Stop();
+
+            lblJoinTitle.Text = "TRẬN ĐẤU KẾT THÚC";
+            lblRoomStateBadge.Text = "✓ ĐÃ HOÀN THÀNH";
+            lblRoomStateBadge.ForeColor = Color.FromArgb(255, 213, 79);
+            lblRoomStateBadge.BackColor = Color.FromArgb(51, 43, 20);
+            lblLiveTimer.Text = "0s";
+            pnlLiveTimerFill.Width = 0;
 
             using FrmHostLeaderboard leaderboard =
                 new FrmHostLeaderboard(_tenBoCauHoi, _maPin, data.Results);
@@ -139,6 +264,9 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _liveTimer.Stop();
+            _liveTimer.Dispose();
+
             if (_networkService != null)
             {
                 _networkService.MessageReceived -= NetworkService_MessageReceived;
@@ -364,6 +492,14 @@ namespace QUIZLIVE.client.Forms
 
             try
             {
+                int selectedSeconds = cboTimeLimit.SelectedIndex switch
+                {
+                    1 => 15,
+                    2 => 20,
+                    3 => 30,
+                    _ => 10
+                };
+
                 var request = new NetworkMessage
                 {
                     Type = MessageTypes.StartGameRequest,
@@ -371,7 +507,9 @@ namespace QUIZLIVE.client.Forms
                     Data = ProtocolJson.ToElement(
                         new StartGameRequest
                         {
-                            RoomId = _roomId
+                            RoomId = _roomId,
+                            TimeLimitSeconds = selectedSeconds,
+                            ShuffleQuestions = chkShuffleQuestions.Checked
                         })
                 };
                 NetworkMessage response =
@@ -395,12 +533,9 @@ namespace QUIZLIVE.client.Forms
 
                 batDauThanhCong = true;
                 btnStart.Text = "ĐÃ BẮT ĐẦU";
-
-                MessageBox.Show(
-                    "Phòng đã chuyển sang trạng thái Playing.\n" +
-                    "Các Player đã nhận được thông báo.",
-                    "QuizLive"
-                );
+                cboTimeLimit.Enabled = false;
+                chkShuffleQuestions.Enabled = false;
+                SwitchToLiveMode();
             }
             catch (Exception ex)
             {

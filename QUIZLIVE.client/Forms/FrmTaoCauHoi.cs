@@ -36,7 +36,23 @@ namespace QUIZLIVE.client.Forms
             bangQuestionListView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             bangQuestionListView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             bangQuestionListView.ReadOnly = true;
+            bangQuestionListView.DataBindingComplete += (s, e) =>
+            {
+                if (_chiSoIndex < 0)
+                    ClearGridSelection();
+            };
+            Shown += (s, e) =>
+            {
+                if (_chiSoIndex < 0)
+                    ClearGridSelection();
+            };
             LamMoiBangData();
+        }
+
+        private void ClearGridSelection()
+        {
+            bangQuestionListView.ClearSelection();
+            bangQuestionListView.CurrentCell = null;
         }
 
         private void label2_Click(object sender, EventArgs e)
@@ -46,7 +62,8 @@ namespace QUIZLIVE.client.Forms
 
         private void FrmTaoCauHoi_Load(object sender, EventArgs e)
         {
-
+            if (_chiSoIndex < 0)
+                ClearGridSelection();
         }
 
         private void label1_Click(object sender, EventArgs e)
@@ -73,12 +90,17 @@ namespace QUIZLIVE.client.Forms
             SetColumnHeader("OptionD", "Đáp án D");
             SetColumnHeader("DapAn", "Đáp án đúng");
 
+            if (_chiSoIndex < 0)
+                ClearGridSelection();
         }
 
         private void SetColumnHeader(string columnName, string headerText)
         {
             if (bangQuestionListView.Columns[columnName] is DataGridViewColumn col)
+            {
                 col.HeaderText = headerText;
+                col.SortMode = DataGridViewColumnSortMode.NotSortable;
+            }
         }
 
         private static bool TryNormalizeAnswer(string raw, out string normalized)

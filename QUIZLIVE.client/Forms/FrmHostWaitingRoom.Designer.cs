@@ -1,4 +1,4 @@
-﻿
+
 namespace QUIZLIVE.client.Forms
 {
     partial class FrmHostWaitingRoom
@@ -39,7 +39,37 @@ namespace QUIZLIVE.client.Forms
 
         private System.Windows.Forms.Panel panelInstruction;
         private System.Windows.Forms.Label lblJoinTitle;
+        private System.Windows.Forms.Label lblRoomStateBadge;
+        private System.Windows.Forms.Panel pnlSideContent;
+        private System.Windows.Forms.Panel pnlWaitingView;
+        private System.Windows.Forms.Panel pnlQuickSettings;
+        private System.Windows.Forms.Label lblSettingsCaption;
+        private System.Windows.Forms.Label lblTimeSetting;
+        private System.Windows.Forms.ComboBox cboTimeLimit;
+        private System.Windows.Forms.CheckBox chkShuffleQuestions;
+        private System.Windows.Forms.Panel pnlSpacerWait1;
+        private System.Windows.Forms.Panel pnlLanInfo;
+        private System.Windows.Forms.Label lblLanCaption;
+        private System.Windows.Forms.Label lblLanAddress;
+        private System.Windows.Forms.Panel pnlSpacerWait2;
+        private System.Windows.Forms.Panel pnlGuideBox;
+        private System.Windows.Forms.Label lblGuideCaption;
         private System.Windows.Forms.Label lblJoinHint;
+        private System.Windows.Forms.Panel pnlLiveView;
+        private System.Windows.Forms.Panel pnlLiveQuestionCard;
+        private System.Windows.Forms.Label lblLiveQuestionCaption;
+        private System.Windows.Forms.Label lblLiveQuestionProgress;
+        private System.Windows.Forms.Label lblLiveQuestionPreview;
+        private System.Windows.Forms.Panel pnlSpacerLive1;
+        private System.Windows.Forms.Panel pnlLiveTimerCard;
+        private System.Windows.Forms.Label lblLiveTimerCaption;
+        private System.Windows.Forms.Label lblLiveTimer;
+        private System.Windows.Forms.Panel pnlLiveTimerTrack;
+        private System.Windows.Forms.Panel pnlLiveTimerFill;
+        private System.Windows.Forms.Panel pnlSpacerLive2;
+        private System.Windows.Forms.Panel pnlLiveAnsweredCard;
+        private System.Windows.Forms.Label lblLiveAnsweredCaption;
+        private System.Windows.Forms.Label lblLiveAnswered;
 
         private System.Windows.Forms.TableLayoutPanel tableFooter;
         private System.Windows.Forms.Button btnStart;
@@ -88,8 +118,38 @@ namespace QUIZLIVE.client.Forms
             lblPin = new Label();
             btnCopyPin = new Button();
             panelInstruction = new Panel();
-            lblJoinHint = new Label();
             lblJoinTitle = new Label();
+            lblRoomStateBadge = new Label();
+            pnlSideContent = new Panel();
+            pnlWaitingView = new Panel();
+            pnlQuickSettings = new Panel();
+            lblSettingsCaption = new Label();
+            lblTimeSetting = new Label();
+            cboTimeLimit = new ComboBox();
+            chkShuffleQuestions = new CheckBox();
+            pnlSpacerWait1 = new Panel();
+            pnlLanInfo = new Panel();
+            lblLanCaption = new Label();
+            lblLanAddress = new Label();
+            pnlSpacerWait2 = new Panel();
+            pnlGuideBox = new Panel();
+            lblGuideCaption = new Label();
+            lblJoinHint = new Label();
+            pnlLiveView = new Panel();
+            pnlLiveQuestionCard = new Panel();
+            lblLiveQuestionCaption = new Label();
+            lblLiveQuestionProgress = new Label();
+            lblLiveQuestionPreview = new Label();
+            pnlSpacerLive1 = new Panel();
+            pnlLiveTimerCard = new Panel();
+            lblLiveTimerCaption = new Label();
+            lblLiveTimer = new Label();
+            pnlLiveTimerTrack = new Panel();
+            pnlLiveTimerFill = new Panel();
+            pnlSpacerLive2 = new Panel();
+            pnlLiveAnsweredCard = new Panel();
+            lblLiveAnsweredCaption = new Label();
+            lblLiveAnswered = new Label();
             tableFooter = new TableLayoutPanel();
             btnStart = new Button();
             panelPlayers = new Panel();
@@ -112,6 +172,16 @@ namespace QUIZLIVE.client.Forms
             tableStep1.SuspendLayout();
             tableStep2.SuspendLayout();
             panelInstruction.SuspendLayout();
+            pnlSideContent.SuspendLayout();
+            pnlWaitingView.SuspendLayout();
+            pnlQuickSettings.SuspendLayout();
+            pnlLanInfo.SuspendLayout();
+            pnlGuideBox.SuspendLayout();
+            pnlLiveView.SuspendLayout();
+            pnlLiveQuestionCard.SuspendLayout();
+            pnlLiveTimerCard.SuspendLayout();
+            pnlLiveTimerTrack.SuspendLayout();
+            pnlLiveAnsweredCard.SuspendLayout();
             tableFooter.SuspendLayout();
             panelPlayers.SuspendLayout();
             tablePlayers.SuspendLayout();
@@ -298,8 +368,8 @@ namespace QUIZLIVE.client.Forms
             // tablePinSection
             // 
             tablePinSection.ColumnCount = 2;
-            tablePinSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 77F));
-            tablePinSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23F));
+            tablePinSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72F));
+            tablePinSection.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28F));
             tablePinSection.Controls.Add(panelPinInfo, 0, 0);
             tablePinSection.Controls.Add(panelInstruction, 1, 0);
             tablePinSection.Dock = DockStyle.Fill;
@@ -468,38 +538,386 @@ namespace QUIZLIVE.client.Forms
             // panelInstruction
             // 
             panelInstruction.BackColor = Color.FromArgb(38, 38, 38);
-            panelInstruction.Controls.Add(lblJoinHint);
+            panelInstruction.Controls.Add(pnlSideContent);
+            panelInstruction.Controls.Add(lblRoomStateBadge);
             panelInstruction.Controls.Add(lblJoinTitle);
             panelInstruction.Dock = DockStyle.Fill;
-            panelInstruction.Location = new Point(775, 8);
+            panelInstruction.Location = new Point(725, 8);
             panelInstruction.Name = "panelInstruction";
             panelInstruction.Padding = new Padding(12);
-            panelInstruction.Size = new Size(225, 479);
+            panelInstruction.Size = new Size(275, 479);
             panelInstruction.TabIndex = 1;
-            // 
-            // lblJoinHint
-            // 
-            lblJoinHint.Dock = DockStyle.Fill;
-            lblJoinHint.Font = new Font("Segoe UI", 12F);
-            lblJoinHint.ForeColor = Color.Gainsboro;
-            lblJoinHint.Location = new Point(12, 77);
-            lblJoinHint.Name = "lblJoinHint";
-            lblJoinHint.Size = new Size(201, 390);
-            lblJoinHint.TabIndex = 0;
-            lblJoinHint.Text = "Mở ứng dụng QuizLive Player và nhập mã PIN được hiển thị bên trái để tham gia.";
-            lblJoinHint.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // lblJoinTitle
             // 
             lblJoinTitle.Dock = DockStyle.Top;
-            lblJoinTitle.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+            lblJoinTitle.Font = new Font("Segoe UI", 12.5F, FontStyle.Bold);
             lblJoinTitle.ForeColor = Color.White;
             lblJoinTitle.Location = new Point(12, 12);
             lblJoinTitle.Name = "lblJoinTitle";
-            lblJoinTitle.Size = new Size(201, 65);
-            lblJoinTitle.TabIndex = 1;
-            lblJoinTitle.Text = "THAM GIA PHÒNG";
+            lblJoinTitle.Size = new Size(251, 34);
+            lblJoinTitle.TabIndex = 0;
+            lblJoinTitle.Text = "ĐIỀU KHIỂN PHÒNG";
             lblJoinTitle.TextAlign = ContentAlignment.MiddleCenter;
+            // 
+            // lblRoomStateBadge
+            // 
+            lblRoomStateBadge.BackColor = Color.FromArgb(28, 46, 36);
+            lblRoomStateBadge.Dock = DockStyle.Top;
+            lblRoomStateBadge.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            lblRoomStateBadge.ForeColor = Color.FromArgb(105, 240, 174);
+            lblRoomStateBadge.Location = new Point(12, 46);
+            lblRoomStateBadge.Name = "lblRoomStateBadge";
+            lblRoomStateBadge.Size = new Size(251, 30);
+            lblRoomStateBadge.TabIndex = 1;
+            lblRoomStateBadge.Text = "● ĐANG CHỜ NGƯỜI CHƠI";
+            lblRoomStateBadge.TextAlign = ContentAlignment.MiddleCenter;
+            // 
+            // pnlSideContent
+            // 
+            pnlSideContent.Controls.Add(pnlWaitingView);
+            pnlSideContent.Controls.Add(pnlLiveView);
+            pnlSideContent.Dock = DockStyle.Fill;
+            pnlSideContent.Location = new Point(12, 76);
+            pnlSideContent.Name = "pnlSideContent";
+            pnlSideContent.Padding = new Padding(0, 10, 0, 0);
+            pnlSideContent.Size = new Size(251, 391);
+            pnlSideContent.TabIndex = 2;
+            // 
+            // pnlWaitingView
+            // 
+            pnlWaitingView.Controls.Add(pnlGuideBox);
+            pnlWaitingView.Controls.Add(pnlSpacerWait2);
+            pnlWaitingView.Controls.Add(pnlLanInfo);
+            pnlWaitingView.Controls.Add(pnlSpacerWait1);
+            pnlWaitingView.Controls.Add(pnlQuickSettings);
+            pnlWaitingView.Dock = DockStyle.Fill;
+            pnlWaitingView.Location = new Point(0, 10);
+            pnlWaitingView.Name = "pnlWaitingView";
+            pnlWaitingView.Size = new Size(251, 381);
+            pnlWaitingView.TabIndex = 0;
+            // 
+            // pnlQuickSettings
+            // 
+            pnlQuickSettings.BackColor = Color.FromArgb(26, 26, 26);
+            pnlQuickSettings.Controls.Add(lblSettingsCaption);
+            pnlQuickSettings.Controls.Add(lblTimeSetting);
+            pnlQuickSettings.Controls.Add(cboTimeLimit);
+            pnlQuickSettings.Controls.Add(chkShuffleQuestions);
+            pnlQuickSettings.Dock = DockStyle.Top;
+            pnlQuickSettings.Location = new Point(0, 0);
+            pnlQuickSettings.Name = "pnlQuickSettings";
+            pnlQuickSettings.Padding = new Padding(12);
+            pnlQuickSettings.Size = new Size(251, 144);
+            pnlQuickSettings.TabIndex = 0;
+            // 
+            // lblSettingsCaption
+            // 
+            lblSettingsCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblSettingsCaption.ForeColor = Color.Silver;
+            lblSettingsCaption.Location = new Point(12, 10);
+            lblSettingsCaption.Name = "lblSettingsCaption";
+            lblSettingsCaption.Size = new Size(227, 18);
+            lblSettingsCaption.TabIndex = 0;
+            lblSettingsCaption.Text = "CÀI ĐẶT NHANH";
+            // 
+            // lblTimeSetting
+            // 
+            lblTimeSetting.Font = new Font("Segoe UI", 9.5F);
+            lblTimeSetting.ForeColor = Color.White;
+            lblTimeSetting.Location = new Point(12, 34);
+            lblTimeSetting.Name = "lblTimeSetting";
+            lblTimeSetting.Size = new Size(227, 20);
+            lblTimeSetting.TabIndex = 1;
+            lblTimeSetting.Text = "Thời gian mỗi câu";
+            // 
+            // cboTimeLimit
+            // 
+            cboTimeLimit.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cboTimeLimit.BackColor = Color.FromArgb(46, 46, 46);
+            cboTimeLimit.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboTimeLimit.FlatStyle = FlatStyle.Flat;
+            cboTimeLimit.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            cboTimeLimit.ForeColor = Color.White;
+            cboTimeLimit.FormattingEnabled = true;
+            cboTimeLimit.Items.AddRange(new object[] { "10 giây", "15 giây", "20 giây", "30 giây" });
+            cboTimeLimit.Location = new Point(12, 58);
+            cboTimeLimit.Name = "cboTimeLimit";
+            cboTimeLimit.Size = new Size(227, 31);
+            cboTimeLimit.TabIndex = 2;
+            // 
+            // chkShuffleQuestions
+            // 
+            chkShuffleQuestions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            chkShuffleQuestions.Cursor = Cursors.Hand;
+            chkShuffleQuestions.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            chkShuffleQuestions.ForeColor = Color.White;
+            chkShuffleQuestions.Location = new Point(12, 102);
+            chkShuffleQuestions.Name = "chkShuffleQuestions";
+            chkShuffleQuestions.Size = new Size(227, 28);
+            chkShuffleQuestions.TabIndex = 3;
+            chkShuffleQuestions.Text = "Xáo trộn thứ tự câu hỏi";
+            chkShuffleQuestions.UseVisualStyleBackColor = true;
+            // 
+            // pnlSpacerWait1
+            // 
+            pnlSpacerWait1.Dock = DockStyle.Top;
+            pnlSpacerWait1.Location = new Point(0, 144);
+            pnlSpacerWait1.Name = "pnlSpacerWait1";
+            pnlSpacerWait1.Size = new Size(251, 10);
+            pnlSpacerWait1.TabIndex = 1;
+            // 
+            // pnlLanInfo
+            // 
+            pnlLanInfo.BackColor = Color.FromArgb(26, 26, 26);
+            pnlLanInfo.Controls.Add(lblLanAddress);
+            pnlLanInfo.Controls.Add(lblLanCaption);
+            pnlLanInfo.Dock = DockStyle.Top;
+            pnlLanInfo.Location = new Point(0, 154);
+            pnlLanInfo.Name = "pnlLanInfo";
+            pnlLanInfo.Padding = new Padding(12, 10, 12, 10);
+            pnlLanInfo.Size = new Size(251, 74);
+            pnlLanInfo.TabIndex = 2;
+            // 
+            // lblLanCaption
+            // 
+            lblLanCaption.Dock = DockStyle.Top;
+            lblLanCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLanCaption.ForeColor = Color.Silver;
+            lblLanCaption.Location = new Point(12, 10);
+            lblLanCaption.Name = "lblLanCaption";
+            lblLanCaption.Size = new Size(227, 20);
+            lblLanCaption.TabIndex = 0;
+            lblLanCaption.Text = "ĐỊA CHỈ MẠNG LAN";
+            lblLanCaption.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblLanAddress
+            // 
+            lblLanAddress.Dock = DockStyle.Fill;
+            lblLanAddress.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblLanAddress.ForeColor = Color.FromArgb(130, 177, 255);
+            lblLanAddress.Location = new Point(12, 30);
+            lblLanAddress.Name = "lblLanAddress";
+            lblLanAddress.Size = new Size(227, 34);
+            lblLanAddress.TabIndex = 1;
+            lblLanAddress.Text = "127.0.0.1 : 5000";
+            lblLanAddress.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // pnlSpacerWait2
+            // 
+            pnlSpacerWait2.Dock = DockStyle.Top;
+            pnlSpacerWait2.Location = new Point(0, 228);
+            pnlSpacerWait2.Name = "pnlSpacerWait2";
+            pnlSpacerWait2.Size = new Size(251, 10);
+            pnlSpacerWait2.TabIndex = 3;
+            // 
+            // pnlGuideBox
+            // 
+            pnlGuideBox.BackColor = Color.FromArgb(26, 26, 26);
+            pnlGuideBox.Controls.Add(lblJoinHint);
+            pnlGuideBox.Controls.Add(lblGuideCaption);
+            pnlGuideBox.Dock = DockStyle.Fill;
+            pnlGuideBox.Location = new Point(0, 238);
+            pnlGuideBox.Name = "pnlGuideBox";
+            pnlGuideBox.Padding = new Padding(12);
+            pnlGuideBox.Size = new Size(251, 143);
+            pnlGuideBox.TabIndex = 4;
+            // 
+            // lblGuideCaption
+            // 
+            lblGuideCaption.Dock = DockStyle.Top;
+            lblGuideCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblGuideCaption.ForeColor = Color.Silver;
+            lblGuideCaption.Location = new Point(12, 12);
+            lblGuideCaption.Name = "lblGuideCaption";
+            lblGuideCaption.Size = new Size(227, 22);
+            lblGuideCaption.TabIndex = 0;
+            lblGuideCaption.Text = "HƯỚNG DẪN THAM GIA";
+            lblGuideCaption.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblJoinHint
+            // 
+            lblJoinHint.Dock = DockStyle.Fill;
+            lblJoinHint.Font = new Font("Segoe UI", 9.5F);
+            lblJoinHint.ForeColor = Color.Gainsboro;
+            lblJoinHint.Location = new Point(12, 34);
+            lblJoinHint.Name = "lblJoinHint";
+            lblJoinHint.Size = new Size(227, 97);
+            lblJoinHint.TabIndex = 1;
+            lblJoinHint.Text = "1. Mở QuizLive Player\r\n2. Nhập mã PIN bên trái\r\n3. Chờ Host bấm BẮT ĐẦU";
+            lblJoinHint.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // pnlLiveView
+            // 
+            pnlLiveView.Controls.Add(pnlLiveAnsweredCard);
+            pnlLiveView.Controls.Add(pnlSpacerLive2);
+            pnlLiveView.Controls.Add(pnlLiveTimerCard);
+            pnlLiveView.Controls.Add(pnlSpacerLive1);
+            pnlLiveView.Controls.Add(pnlLiveQuestionCard);
+            pnlLiveView.Dock = DockStyle.Fill;
+            pnlLiveView.Location = new Point(0, 10);
+            pnlLiveView.Name = "pnlLiveView";
+            pnlLiveView.Size = new Size(251, 381);
+            pnlLiveView.TabIndex = 1;
+            pnlLiveView.Visible = false;
+            // 
+            // pnlLiveQuestionCard
+            // 
+            pnlLiveQuestionCard.BackColor = Color.FromArgb(26, 26, 26);
+            pnlLiveQuestionCard.Controls.Add(lblLiveQuestionPreview);
+            pnlLiveQuestionCard.Controls.Add(lblLiveQuestionProgress);
+            pnlLiveQuestionCard.Controls.Add(lblLiveQuestionCaption);
+            pnlLiveQuestionCard.Dock = DockStyle.Top;
+            pnlLiveQuestionCard.Location = new Point(0, 0);
+            pnlLiveQuestionCard.Name = "pnlLiveQuestionCard";
+            pnlLiveQuestionCard.Padding = new Padding(12);
+            pnlLiveQuestionCard.Size = new Size(251, 146);
+            pnlLiveQuestionCard.TabIndex = 0;
+            // 
+            // lblLiveQuestionCaption
+            // 
+            lblLiveQuestionCaption.Dock = DockStyle.Top;
+            lblLiveQuestionCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLiveQuestionCaption.ForeColor = Color.Silver;
+            lblLiveQuestionCaption.Location = new Point(12, 12);
+            lblLiveQuestionCaption.Name = "lblLiveQuestionCaption";
+            lblLiveQuestionCaption.Size = new Size(227, 20);
+            lblLiveQuestionCaption.TabIndex = 0;
+            lblLiveQuestionCaption.Text = "CÂU HỎI HIỆN TẠI";
+            lblLiveQuestionCaption.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblLiveQuestionProgress
+            // 
+            lblLiveQuestionProgress.Dock = DockStyle.Top;
+            lblLiveQuestionProgress.Font = new Font("Segoe UI", 17F, FontStyle.Bold);
+            lblLiveQuestionProgress.ForeColor = Color.White;
+            lblLiveQuestionProgress.Location = new Point(12, 32);
+            lblLiveQuestionProgress.Name = "lblLiveQuestionProgress";
+            lblLiveQuestionProgress.Size = new Size(227, 42);
+            lblLiveQuestionProgress.TabIndex = 1;
+            lblLiveQuestionProgress.Text = "Câu 1 / --";
+            lblLiveQuestionProgress.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblLiveQuestionPreview
+            // 
+            lblLiveQuestionPreview.AutoEllipsis = true;
+            lblLiveQuestionPreview.Dock = DockStyle.Fill;
+            lblLiveQuestionPreview.Font = new Font("Segoe UI", 9.5F);
+            lblLiveQuestionPreview.ForeColor = Color.Gainsboro;
+            lblLiveQuestionPreview.Location = new Point(12, 74);
+            lblLiveQuestionPreview.Name = "lblLiveQuestionPreview";
+            lblLiveQuestionPreview.Size = new Size(227, 60);
+            lblLiveQuestionPreview.TabIndex = 2;
+            lblLiveQuestionPreview.Text = "Đang phát câu hỏi...";
+            lblLiveQuestionPreview.TextAlign = ContentAlignment.TopLeft;
+            // 
+            // pnlSpacerLive1
+            // 
+            pnlSpacerLive1.Dock = DockStyle.Top;
+            pnlSpacerLive1.Location = new Point(0, 146);
+            pnlSpacerLive1.Name = "pnlSpacerLive1";
+            pnlSpacerLive1.Size = new Size(251, 10);
+            pnlSpacerLive1.TabIndex = 1;
+            // 
+            // pnlLiveTimerCard
+            // 
+            pnlLiveTimerCard.BackColor = Color.FromArgb(26, 26, 26);
+            pnlLiveTimerCard.Controls.Add(lblLiveTimer);
+            pnlLiveTimerCard.Controls.Add(pnlLiveTimerTrack);
+            pnlLiveTimerCard.Controls.Add(lblLiveTimerCaption);
+            pnlLiveTimerCard.Dock = DockStyle.Top;
+            pnlLiveTimerCard.Location = new Point(0, 156);
+            pnlLiveTimerCard.Name = "pnlLiveTimerCard";
+            pnlLiveTimerCard.Padding = new Padding(12);
+            pnlLiveTimerCard.Size = new Size(251, 122);
+            pnlLiveTimerCard.TabIndex = 2;
+            // 
+            // lblLiveTimerCaption
+            // 
+            lblLiveTimerCaption.Dock = DockStyle.Top;
+            lblLiveTimerCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLiveTimerCaption.ForeColor = Color.Silver;
+            lblLiveTimerCaption.Location = new Point(12, 12);
+            lblLiveTimerCaption.Name = "lblLiveTimerCaption";
+            lblLiveTimerCaption.Size = new Size(227, 20);
+            lblLiveTimerCaption.TabIndex = 0;
+            lblLiveTimerCaption.Text = "THỜI GIAN CÒN LẠI";
+            lblLiveTimerCaption.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblLiveTimer
+            // 
+            lblLiveTimer.Dock = DockStyle.Fill;
+            lblLiveTimer.Font = new Font("Segoe UI", 26F, FontStyle.Bold);
+            lblLiveTimer.ForeColor = Color.FromArgb(255, 213, 79);
+            lblLiveTimer.Location = new Point(12, 32);
+            lblLiveTimer.Name = "lblLiveTimer";
+            lblLiveTimer.Size = new Size(227, 70);
+            lblLiveTimer.TabIndex = 1;
+            lblLiveTimer.Text = "--s";
+            lblLiveTimer.TextAlign = ContentAlignment.MiddleCenter;
+            // 
+            // pnlLiveTimerTrack
+            // 
+            pnlLiveTimerTrack.BackColor = Color.FromArgb(52, 52, 52);
+            pnlLiveTimerTrack.Controls.Add(pnlLiveTimerFill);
+            pnlLiveTimerTrack.Dock = DockStyle.Bottom;
+            pnlLiveTimerTrack.Location = new Point(12, 102);
+            pnlLiveTimerTrack.Name = "pnlLiveTimerTrack";
+            pnlLiveTimerTrack.Size = new Size(227, 8);
+            pnlLiveTimerTrack.TabIndex = 2;
+            // 
+            // pnlLiveTimerFill
+            // 
+            pnlLiveTimerFill.BackColor = Color.FromArgb(218, 20, 145);
+            pnlLiveTimerFill.Dock = DockStyle.Left;
+            pnlLiveTimerFill.Location = new Point(0, 0);
+            pnlLiveTimerFill.Name = "pnlLiveTimerFill";
+            pnlLiveTimerFill.Size = new Size(227, 8);
+            pnlLiveTimerFill.TabIndex = 0;
+            // 
+            // pnlSpacerLive2
+            // 
+            pnlSpacerLive2.Dock = DockStyle.Top;
+            pnlSpacerLive2.Location = new Point(0, 278);
+            pnlSpacerLive2.Name = "pnlSpacerLive2";
+            pnlSpacerLive2.Size = new Size(251, 10);
+            pnlSpacerLive2.TabIndex = 3;
+            // 
+            // pnlLiveAnsweredCard
+            // 
+            pnlLiveAnsweredCard.BackColor = Color.FromArgb(26, 26, 26);
+            pnlLiveAnsweredCard.Controls.Add(lblLiveAnswered);
+            pnlLiveAnsweredCard.Controls.Add(lblLiveAnsweredCaption);
+            pnlLiveAnsweredCard.Dock = DockStyle.Fill;
+            pnlLiveAnsweredCard.Location = new Point(0, 288);
+            pnlLiveAnsweredCard.Name = "pnlLiveAnsweredCard";
+            pnlLiveAnsweredCard.Padding = new Padding(12);
+            pnlLiveAnsweredCard.Size = new Size(251, 93);
+            pnlLiveAnsweredCard.TabIndex = 4;
+            // 
+            // lblLiveAnsweredCaption
+            // 
+            lblLiveAnsweredCaption.Dock = DockStyle.Top;
+            lblLiveAnsweredCaption.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLiveAnsweredCaption.ForeColor = Color.Silver;
+            lblLiveAnsweredCaption.Location = new Point(12, 12);
+            lblLiveAnsweredCaption.Name = "lblLiveAnsweredCaption";
+            lblLiveAnsweredCaption.Size = new Size(227, 20);
+            lblLiveAnsweredCaption.TabIndex = 0;
+            lblLiveAnsweredCaption.Text = "NGƯỜI ĐÃ TRẢ LỜI";
+            lblLiveAnsweredCaption.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblLiveAnswered
+            // 
+            lblLiveAnswered.Dock = DockStyle.Fill;
+            lblLiveAnswered.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
+            lblLiveAnswered.ForeColor = Color.FromArgb(105, 240, 174);
+            lblLiveAnswered.Location = new Point(12, 32);
+            lblLiveAnswered.Name = "lblLiveAnswered";
+            lblLiveAnswered.Size = new Size(227, 49);
+            lblLiveAnswered.TabIndex = 1;
+            lblLiveAnswered.Text = "0 / 0 người";
+            lblLiveAnswered.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // tableFooter
             // 
@@ -635,6 +1053,16 @@ namespace QUIZLIVE.client.Forms
             tableStep1.ResumeLayout(false);
             tableStep2.ResumeLayout(false);
             panelInstruction.ResumeLayout(false);
+            pnlSideContent.ResumeLayout(false);
+            pnlWaitingView.ResumeLayout(false);
+            pnlQuickSettings.ResumeLayout(false);
+            pnlLanInfo.ResumeLayout(false);
+            pnlGuideBox.ResumeLayout(false);
+            pnlLiveView.ResumeLayout(false);
+            pnlLiveQuestionCard.ResumeLayout(false);
+            pnlLiveTimerCard.ResumeLayout(false);
+            pnlLiveTimerTrack.ResumeLayout(false);
+            pnlLiveAnsweredCard.ResumeLayout(false);
             tableFooter.ResumeLayout(false);
             panelPlayers.ResumeLayout(false);
             tablePlayers.ResumeLayout(false);
