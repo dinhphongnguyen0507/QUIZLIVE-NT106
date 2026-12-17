@@ -1,7 +1,6 @@
-﻿using QUIZLIVE.server.Models;
+using QUIZLIVE.server.Models;
 using QUIZLIVE.server.Repositories;
 using QUIZLIVE.server.Services;
-using QUIZLIVE.shared.Auth;
 using QUIZLIVE.shared.Auth;
 using QUIZLIVE.shared.Messages;
 

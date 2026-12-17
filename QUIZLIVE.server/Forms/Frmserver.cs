@@ -282,7 +282,6 @@ namespace QUIZLIVE.server
                                 break;
                             }
                             int? quizSetId = gameRoomRepository.GetQuizSetIdByRoomId(data.RoomId);
-                            Dictionary<int, string> dapAnDung = quizSetRepository.GetCorrectOptionsForQuizSet(quizSetId.Value);
                             if (!quizSetId.HasValue)
                             {
                                 result = new StartGameResponse
@@ -293,6 +292,7 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
+                            Dictionary<int, string> dapAnDung = quizSetRepository.GetCorrectOptionsForQuizSet(quizSetId.Value);
                             List<QuestionMessage> danhSachCauHoi =
                                 quizSetRepository.GetQuestionsForRoom(
                                     quizSetId.Value,
@@ -483,13 +483,25 @@ namespace QUIZLIVE.server
                         {
                             responseType = MessageTypes.GetMyDetailQuestionResponse;
 
-                            GetMyDetailQuestionRequest data = ProtocolJson.ReadData<GetMyDetailQuestionRequest>(request.Data);
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new GetMyDetailQuestionResponse
+                                {
+                                    Success = false,
+                                    Message = "Bạn chưa đăng nhập Host."
+                                };
+                                break;
+                            }
+
+                            GetMyDetailQuestionRequest? data = ProtocolJson.ReadData<GetMyDetailQuestionRequest>(request.Data);
                             if (data == null || data.GetQuizID <= 0)
                             {
-                                GetMyDetailQuestionResponse response = new GetMyDetailQuestionResponse();
-                                response.Message = "Lỗi mã bộ câu hỏi ! ";
-                                response.Success = false;
-
+                                result = new GetMyDetailQuestionResponse
+                                {
+                                    Message = "Lỗi mã bộ câu hỏi!",
+                                    Success = false
+                                };
+                                break;
                             }
                             List<ChiTietCauHoi> listCauHoi = quizSetRepository.LayChiTietCauHoi(data.GetQuizID);
                             result = new GetMyDetailQuestionResponse()

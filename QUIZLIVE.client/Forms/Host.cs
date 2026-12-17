@@ -16,10 +16,10 @@ namespace QUIZLIVE.client.Forms
 {
     public partial class Host : System.Windows.Forms.Form
     {
-        private readonly ClientNetworkService _networkService;
-        private readonly AuthResponse _thongTinHost;
+        private readonly ClientNetworkService? _networkService;
+        private readonly AuthResponse? _thongTinHost;
        
-        private Form _currentChildForm = null;
+        private Form? _currentChildForm = null;
         private Bitmap? _hostBackgroundImage;
         public Host( ClientNetworkService networkService,AuthResponse thongTinHost)
         {
@@ -100,7 +100,11 @@ namespace QUIZLIVE.client.Forms
 
         private void QuanLyPlayerBtn_Click(object sender, EventArgs e)
         {
-
+            MessageBox.Show(
+                "Danh sách người chơi tham gia và điểm số sẽ hiển thị trực tiếp trong Phòng chờ khi bạn bắt đầu một bộ câu hỏi.",
+                "Quản lý người chơi",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
 
         private void panelContent_Paint(object sender, PaintEventArgs e)
@@ -190,13 +194,23 @@ namespace QUIZLIVE.client.Forms
         }
 
         private void RankingBtn_Click(object sender, EventArgs e)
-        {   
-
+        {
+            MessageBox.Show(
+                "Bảng xếp hạng chi tiết sẽ tự động hiển thị ngay sau khi trận đấu kết thúc.",
+                "Lịch sử & Xếp hạng",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
 
 
         private void TaoPhongBtn_Click(object sender, EventArgs e)
         {
+            if (_networkService == null)
+            {
+                MessageBox.Show("Không tìm thấy kết nối Server!");
+                return;
+            }
+
             FrmQuizSetEditor frmEditor =
                 new FrmQuizSetEditor(_networkService);
 
@@ -205,6 +219,12 @@ namespace QUIZLIVE.client.Forms
 
         private async void BtnDanhSach_Click(object sender, EventArgs e)
         {
+            if (_networkService == null)
+            {
+                MessageBox.Show("Không tìm thấy kết nối Server!");
+                return;
+            }
+
             BtnDanhSach.Enabled = false;
 
             try

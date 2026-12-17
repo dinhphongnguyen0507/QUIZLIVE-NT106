@@ -170,35 +170,49 @@ namespace QUIZLIVE.client.Forms
             _danhSachPlayer.Clear();
             _danhSachPlayer.AddRange(danhSach);
 
-            flpPlayers.Controls.Clear();
-
-            lblPlayerCount.Text = _danhSachPlayer.Count.ToString();
-            lblPlayerTitle.Text =
-                $"NGƯỜI THAM GIA ({_danhSachPlayer.Count})";
-
-            if (_danhSachPlayer.Count == 0)
+            flpPlayers.SuspendLayout();
+            try
             {
-                flpPlayers.Controls.Add(lblPlayerEmpty);
-                return;
-            }
-
-            foreach (string tenPlayer in _danhSachPlayer)
-            {
-                Label lblPlayer = new Label
+                while (flpPlayers.Controls.Count > 0)
                 {
-                    Text = tenPlayer,
-                    ForeColor = Color.White,
-                    BackColor = Color.FromArgb(38, 38, 38),
-                    Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Size = new Size(
-                        Math.Max(150, flpPlayers.ClientSize.Width - 25),
-                        48),
-                    Margin = new Padding(2, 4, 2, 4),
-                    Padding = new Padding(12, 0, 0, 0)
-                };
+                    Control ctrl = flpPlayers.Controls[0];
+                    flpPlayers.Controls.RemoveAt(0);
+                    if (!ReferenceEquals(ctrl, lblPlayerEmpty))
+                        ctrl.Dispose();
+                }
 
-                flpPlayers.Controls.Add(lblPlayer);
+                lblPlayerCount.Text = _danhSachPlayer.Count.ToString();
+                lblPlayerTitle.Text =
+                    $"NGƯỜI THAM GIA ({_danhSachPlayer.Count})";
+
+                if (_danhSachPlayer.Count == 0)
+                {
+                    flpPlayers.Controls.Add(lblPlayerEmpty);
+                    return;
+                }
+
+                foreach (string tenPlayer in _danhSachPlayer)
+                {
+                    Label lblPlayer = new Label
+                    {
+                        Text = tenPlayer,
+                        ForeColor = Color.White,
+                        BackColor = Color.FromArgb(38, 38, 38),
+                        Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleLeft,
+                        Size = new Size(
+                            Math.Max(150, flpPlayers.ClientSize.Width - 25),
+                            48),
+                        Margin = new Padding(2, 4, 2, 4),
+                        Padding = new Padding(12, 0, 0, 0)
+                    };
+
+                    flpPlayers.Controls.Add(lblPlayer);
+                }
+            }
+            finally
+            {
+                flpPlayers.ResumeLayout();
             }
         }
 
@@ -315,7 +329,7 @@ namespace QUIZLIVE.client.Forms
             }
         }
 
-        private void BtnCopyPin_Click(object sender, EventArgs e)
+        private void BtnCopyPin_Click(object? sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(_maPin) ||
                 _maPin == "------")
@@ -330,7 +344,7 @@ namespace QUIZLIVE.client.Forms
         }
 
 
-        private async void BtnStart_Click(object sender, EventArgs e)
+        private async void BtnStart_Click(object? sender, EventArgs e)
         {
             if (_danhSachPlayer.Count == 0)
             {

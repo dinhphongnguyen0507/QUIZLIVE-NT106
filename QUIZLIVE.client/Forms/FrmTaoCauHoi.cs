@@ -14,7 +14,7 @@ namespace QUIZLIVE.client.Forms
 {
     public partial class FrmTaoCauHoi : Form
     {
-        private BoCauHoiQuiz _currentQuiz;
+        private BoCauHoiQuiz _currentQuiz = new BoCauHoiQuiz();
 
         private readonly ClientNetworkService? _networkService;
 
@@ -81,15 +81,29 @@ namespace QUIZLIVE.client.Forms
                 col.HeaderText = headerText;
         }
 
+        private static bool TryNormalizeAnswer(string raw, out string normalized)
+        {
+            normalized = (raw ?? string.Empty).Trim().ToUpperInvariant();
+            return normalized is "A" or "B" or "C" or "D";
+        }
+
         private void BtnAdd_Click(object sender, EventArgs e)
         {
-            if ( string.IsNullOrWhiteSpace(txtCauHoi.Text) || string.IsNullOrWhiteSpace(txtDapAn.Text) ||
+            if (string.IsNullOrWhiteSpace(txtCauHoi.Text) || string.IsNullOrWhiteSpace(txtDapAn.Text) ||
                 string.IsNullOrWhiteSpace(txtDapAnA.Text) || string.IsNullOrWhiteSpace(txtDapAnB.Text) ||
-                string.IsNullOrWhiteSpace(txtDapAnC.Text) || string.IsNullOrWhiteSpace(txtDapAnD.Text) )
+                string.IsNullOrWhiteSpace(txtDapAnC.Text) || string.IsNullOrWhiteSpace(txtDapAnD.Text))
             {
-                MessageBox.Show("Vui lòng nhập đầy đủ các trường ! ");
+                MessageBox.Show("Vui lòng nhập đầy đủ các trường!");
                 return;
             }
+
+            if (!TryNormalizeAnswer(txtDapAn.Text, out string dapAnHopLe))
+            {
+                MessageBox.Show("Đáp án đúng chỉ được nhập A, B, C hoặc D!");
+                txtDapAn.Focus();
+                return;
+            }
+
             var quiz = new ChiTietCauHoi
             {
                 CauHoi = txtCauHoi.Text.Trim(),
@@ -97,8 +111,7 @@ namespace QUIZLIVE.client.Forms
                 OptionB = txtDapAnB.Text.Trim(),
                 OptionC = txtDapAnC.Text.Trim(),
                 OptionD = txtDapAnD.Text.Trim(),
-                DapAn = txtDapAn.Text.Trim()
-
+                DapAn = dapAnHopLe
             };
             _currentQuiz.listCauHoi.Add(quiz);
 
@@ -120,6 +133,12 @@ namespace QUIZLIVE.client.Forms
     );
                 if (confirm != DialogResult.Yes)
                     return;
+            }
+
+            if (_networkService == null)
+            {
+                MessageBox.Show("Không tìm thấy kết nối Server!");
+                return;
             }
 
             this.ActiveControl = null;
@@ -180,20 +199,32 @@ namespace QUIZLIVE.client.Forms
         {
             if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
             {
-                MessageBox.Show("Vui lòng chọn ít nhất 1 cột để sửa !");
+                MessageBox.Show("Vui lòng chọn ít nhất 1 dòng để sửa!");
                 return;
             }
-            if (_chiSoIndex < 0 || _chiSoIndex >= _currentQuiz.listCauHoi.Count)
+
+            if (string.IsNullOrWhiteSpace(txtCauHoi.Text) || string.IsNullOrWhiteSpace(txtDapAn.Text) ||
+                string.IsNullOrWhiteSpace(txtDapAnA.Text) || string.IsNullOrWhiteSpace(txtDapAnB.Text) ||
+                string.IsNullOrWhiteSpace(txtDapAnC.Text) || string.IsNullOrWhiteSpace(txtDapAnD.Text))
             {
+                MessageBox.Show("Vui lòng nhập đầy đủ các trường!");
                 return;
             }
+
+            if (!TryNormalizeAnswer(txtDapAn.Text, out string dapAnHopLe))
+            {
+                MessageBox.Show("Đáp án đúng chỉ được nhập A, B, C hoặc D!");
+                txtDapAn.Focus();
+                return;
+            }
+
             var ChangeOption = _currentQuiz.listCauHoi[_chiSoIndex];
-            ChangeOption.CauHoi = txtCauHoi.Text;
-            ChangeOption.OptionA = txtDapAnA.Text;
-            ChangeOption.OptionB = txtDapAnB.Text;
-            ChangeOption.OptionC = txtDapAnC.Text;
-            ChangeOption.OptionD = txtDapAnD.Text;
-            ChangeOption.DapAn = txtDapAn.Text;
+            ChangeOption.CauHoi = txtCauHoi.Text.Trim();
+            ChangeOption.OptionA = txtDapAnA.Text.Trim();
+            ChangeOption.OptionB = txtDapAnB.Text.Trim();
+            ChangeOption.OptionC = txtDapAnC.Text.Trim();
+            ChangeOption.OptionD = txtDapAnD.Text.Trim();
+            ChangeOption.DapAn = dapAnHopLe;
 
             _chiSoIndex = -1;
 

@@ -27,7 +27,7 @@ namespace QUIZLIVE.client.Forms
         {
             _networkService = networkService;
         }
-        public event Action<BoCauHoiQuiz> OnQuizCreated;
+        public event Action<BoCauHoiQuiz>? OnQuizCreated;
 
         private void lblLogo_Click(object sender, EventArgs e)
         {
@@ -153,25 +153,18 @@ namespace QUIZLIVE.client.Forms
                 this.Hide();
 
                 
-                using (FrmTaoCauHoi formTaoCauHoi = new FrmTaoCauHoi(boDe,_networkService))
+                using (FrmTaoCauHoi formTaoCauHoi = new FrmTaoCauHoi(boDe, _networkService))
                 {
                     DialogResult ketQuaNhap = formTaoCauHoi.ShowDialog();
 
-                    
-                    this.Show();
-
                     if (ketQuaNhap == DialogResult.OK)
                     {
-                        BoCauHoiQuiz boDeHoanThanh = formTaoCauHoi.QuizFinish;
-
-                        MessageBox.Show(
-                            $"Da nhap {boDeHoanThanh.listCauHoi.Count} cau hoi!\n" +
-                            $"QuizSetId: {boDeHoanThanh.QuizId}\n\n" +
-                            "Buoc tiep theo se luu cac cau hoi nay vao SQL Server.",
-                            "Thong bao",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information
-                        );
+                        OnQuizCreated?.Invoke(formTaoCauHoi.QuizFinish);
+                        Close();
+                    }
+                    else
+                    {
+                        this.Show();
                     }
                 }
             }
