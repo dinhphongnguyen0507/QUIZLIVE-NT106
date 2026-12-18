@@ -10,6 +10,8 @@ namespace QUIZLIVE.client.Forms
         private System.Windows.Forms.TableLayoutPanel tableHeader;
         private System.Windows.Forms.Label lblLogo;
         private System.Windows.Forms.Label lblHeaderTitle;
+        private System.Windows.Forms.Panel pnlHeaderRight;
+        private System.Windows.Forms.Button btnSoundToggle;
         private System.Windows.Forms.Button btnClose;
 
         private System.Windows.Forms.TableLayoutPanel tableBody;
@@ -47,6 +49,7 @@ namespace QUIZLIVE.client.Forms
         private System.Windows.Forms.Label lblTimeSetting;
         private System.Windows.Forms.ComboBox cboTimeLimit;
         private System.Windows.Forms.CheckBox chkShuffleQuestions;
+        private System.Windows.Forms.Button btnLockRoom;
         private System.Windows.Forms.Panel pnlSpacerWait1;
         private System.Windows.Forms.Panel pnlLanInfo;
         private System.Windows.Forms.Label lblLanCaption;
@@ -97,6 +100,8 @@ namespace QUIZLIVE.client.Forms
             tableHeader = new TableLayoutPanel();
             lblLogo = new Label();
             lblHeaderTitle = new Label();
+            pnlHeaderRight = new Panel();
+            btnSoundToggle = new Button();
             btnClose = new Button();
             tableBody = new TableLayoutPanel();
             panelMain = new Panel();
@@ -127,6 +132,7 @@ namespace QUIZLIVE.client.Forms
             lblTimeSetting = new Label();
             cboTimeLimit = new ComboBox();
             chkShuffleQuestions = new CheckBox();
+            btnLockRoom = new Button();
             pnlSpacerWait1 = new Panel();
             pnlLanInfo = new Panel();
             lblLanCaption = new Label();
@@ -161,6 +167,7 @@ namespace QUIZLIVE.client.Forms
             tableRoot.SuspendLayout();
             panelHeader.SuspendLayout();
             tableHeader.SuspendLayout();
+            pnlHeaderRight.SuspendLayout();
             tableBody.SuspendLayout();
             panelMain.SuspendLayout();
             panelRoomCard.SuspendLayout();
@@ -225,7 +232,7 @@ namespace QUIZLIVE.client.Forms
             tableHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
             tableHeader.Controls.Add(lblLogo, 0, 0);
             tableHeader.Controls.Add(lblHeaderTitle, 1, 0);
-            tableHeader.Controls.Add(btnClose, 2, 0);
+            tableHeader.Controls.Add(pnlHeaderRight, 2, 0);
             tableHeader.Dock = DockStyle.Fill;
             tableHeader.Location = new Point(25, 5);
             tableHeader.Name = "tableHeader";
@@ -258,6 +265,33 @@ namespace QUIZLIVE.client.Forms
             lblHeaderTitle.Text = "PHÒNG CHỜ HOST";
             lblHeaderTitle.TextAlign = ContentAlignment.MiddleCenter;
             // 
+            // pnlHeaderRight
+            // 
+            pnlHeaderRight.Controls.Add(btnSoundToggle);
+            pnlHeaderRight.Controls.Add(btnClose);
+            pnlHeaderRight.Dock = DockStyle.Fill;
+            pnlHeaderRight.Location = new Point(1041, 0);
+            pnlHeaderRight.Margin = new Padding(0);
+            pnlHeaderRight.Name = "pnlHeaderRight";
+            pnlHeaderRight.Size = new Size(343, 49);
+            pnlHeaderRight.TabIndex = 2;
+            // 
+            // btnSoundToggle
+            // 
+            btnSoundToggle.Anchor = AnchorStyles.Right;
+            btnSoundToggle.BackColor = Color.FromArgb(55, 55, 55);
+            btnSoundToggle.Cursor = Cursors.Hand;
+            btnSoundToggle.FlatAppearance.BorderSize = 0;
+            btnSoundToggle.FlatStyle = FlatStyle.Flat;
+            btnSoundToggle.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnSoundToggle.ForeColor = Color.FromArgb(105, 240, 174);
+            btnSoundToggle.Location = new Point(91, 4);
+            btnSoundToggle.Name = "btnSoundToggle";
+            btnSoundToggle.Size = new Size(132, 40);
+            btnSoundToggle.TabIndex = 1;
+            btnSoundToggle.Text = "Âm thanh: BẬT";
+            btnSoundToggle.UseVisualStyleBackColor = false;
+            // 
             // btnClose
             // 
             btnClose.Anchor = AnchorStyles.Right;
@@ -266,7 +300,7 @@ namespace QUIZLIVE.client.Forms
             btnClose.FlatAppearance.BorderSize = 0;
             btnClose.FlatStyle = FlatStyle.Flat;
             btnClose.ForeColor = Color.White;
-            btnClose.Location = new Point(1271, 4);
+            btnClose.Location = new Point(233, 4);
             btnClose.Name = "btnClose";
             btnClose.Size = new Size(110, 40);
             btnClose.TabIndex = 2;
@@ -604,11 +638,12 @@ namespace QUIZLIVE.client.Forms
             pnlQuickSettings.Controls.Add(lblTimeSetting);
             pnlQuickSettings.Controls.Add(cboTimeLimit);
             pnlQuickSettings.Controls.Add(chkShuffleQuestions);
+            pnlQuickSettings.Controls.Add(btnLockRoom);
             pnlQuickSettings.Dock = DockStyle.Top;
             pnlQuickSettings.Location = new Point(0, 0);
             pnlQuickSettings.Name = "pnlQuickSettings";
             pnlQuickSettings.Padding = new Padding(12);
-            pnlQuickSettings.Size = new Size(251, 144);
+            pnlQuickSettings.Size = new Size(251, 184);
             pnlQuickSettings.TabIndex = 0;
             // 
             // lblSettingsCaption
@@ -658,6 +693,23 @@ namespace QUIZLIVE.client.Forms
             chkShuffleQuestions.TabIndex = 3;
             chkShuffleQuestions.Text = "Xáo trộn thứ tự câu hỏi";
             chkShuffleQuestions.UseVisualStyleBackColor = true;
+            // 
+            // btnLockRoom
+            // 
+            btnLockRoom.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            btnLockRoom.BackColor = Color.FromArgb(46, 46, 46);
+            btnLockRoom.Cursor = Cursors.Hand;
+            btnLockRoom.FlatAppearance.BorderColor = Color.FromArgb(255, 213, 79);
+            btnLockRoom.FlatAppearance.BorderSize = 1;
+            btnLockRoom.FlatStyle = FlatStyle.Flat;
+            btnLockRoom.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnLockRoom.ForeColor = Color.FromArgb(255, 213, 79);
+            btnLockRoom.Location = new Point(12, 138);
+            btnLockRoom.Name = "btnLockRoom";
+            btnLockRoom.Size = new Size(227, 34);
+            btnLockRoom.TabIndex = 4;
+            btnLockRoom.Text = "Khóa phòng";
+            btnLockRoom.UseVisualStyleBackColor = false;
             // 
             // pnlSpacerWait1
             // 
@@ -1042,6 +1094,7 @@ namespace QUIZLIVE.client.Forms
             tableRoot.ResumeLayout(false);
             panelHeader.ResumeLayout(false);
             tableHeader.ResumeLayout(false);
+            pnlHeaderRight.ResumeLayout(false);
             tableBody.ResumeLayout(false);
             panelMain.ResumeLayout(false);
             panelRoomCard.ResumeLayout(false);

@@ -113,10 +113,13 @@ namespace QUIZLIVE.server
                                     out List<RoomUpdateNotification> notifications,
                                     out List<GameStartedNotification> gameStartedNotifications,
                                     out List<QuestionBroadcastNotification> questionNotifications,
-                                    out List<LeaderboardUpdateNotification> leaderboardNotifications);
+                                    out List<LeaderboardUpdateNotification> leaderboardNotifications,
+                                    out List<KickedPlayerNotification> kickedNotifications);
 
                                 await clientConn.SendMessageAsync(response);
 
+                                if (kickedNotifications.Count > 0)
+                                    await SendKickedNotificationsAsync(kickedNotifications);
                                 if (notifications.Count > 0)
                                     await SendRoomUpdateNotificationsAsync(notifications);
                                 if (gameStartedNotifications.Count > 0)
@@ -169,12 +172,14 @@ namespace QUIZLIVE.server
               out List<RoomUpdateNotification> notifications,
               out List<GameStartedNotification> gameStartedNotifications,
               out List<QuestionBroadcastNotification> questionNotifications,
-              out List<LeaderboardUpdateNotification> leaderboardNotifications)
+              out List<LeaderboardUpdateNotification> leaderboardNotifications,
+              out List<KickedPlayerNotification> kickedNotifications)
         {
             notifications = new List<RoomUpdateNotification>();
             gameStartedNotifications = new List<GameStartedNotification>();
             questionNotifications = new List<QuestionBroadcastNotification>();
             leaderboardNotifications = new List<LeaderboardUpdateNotification>();
+            kickedNotifications = new List<KickedPlayerNotification>();
             object result;
             string responseType = "ERROR";
 
@@ -425,6 +430,15 @@ namespace QUIZLIVE.server
                                 };
                                 break;
                             }
+                            if (roomManager.IsRoomLocked(roomId.Value))
+                            {
+                                result = new JoinRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Phòng đã bị Host khóa, không thể tham gia lúc này."
+                                };
+                                break;
+                            }
                             notifications.AddRange(
                                 roomManager.AddPlayerToRoom(
                                     roomId.Value,
@@ -442,6 +456,115 @@ namespace QUIZLIVE.server
                             WriteLog(
                                 $"Player {data.PlayerName} da tham gia RoomId = {roomId.Value}"
                             );
+                            break;
+                        }
+                    case MessageTypes.ToggleLockRoomRequest:
+                        {
+                            responseType = MessageTypes.ToggleLockRoomResponse;
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new ToggleLockRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Bạn chưa đăng nhập Host."
+                                };
+                                break;
+                            }
+
+                            ToggleLockRoomRequest? data =
+                                ProtocolJson.ReadData<ToggleLockRoomRequest>(request.Data);
+
+                            if (data == null || data.RoomId <= 0)
+                            {
+                                result = new ToggleLockRoomResponse
+                                {
+                                    Success = false,
+                                    Message = "Mã phòng không hợp lệ."
+                                };
+                                break;
+                            }
+
+                            if (!roomManager.TrySetRoomLocked(
+                                data.RoomId,
+                                clientConn,
+                                data.IsLocked,
+                                out string lockError))
+                            {
+                                result = new ToggleLockRoomResponse
+                                {
+                                    Success = false,
+                                    IsLocked = roomManager.IsRoomLocked(data.RoomId),
+                                    Message = lockError
+                                };
+                                break;
+                            }
+
+                            result = new ToggleLockRoomResponse
+                            {
+                                Success = true,
+                                IsLocked = data.IsLocked,
+                                Message = data.IsLocked ? "Đã khóa phòng." : "Đã mở khóa phòng."
+                            };
+
+                            WriteLog($"HostId = {hostIdDangNhap.Value} da {(data.IsLocked ? "khoa" : "mo khoa")} RoomId = {data.RoomId}.");
+                            break;
+                        }
+                    case MessageTypes.KickPlayerRequest:
+                        {
+                            responseType = MessageTypes.KickPlayerResponse;
+
+                            if (!hostIdDangNhap.HasValue)
+                            {
+                                result = new KickPlayerResponse
+                                {
+                                    Success = false,
+                                    Message = "Bạn chưa đăng nhập Host."
+                                };
+                                break;
+                            }
+
+                            KickPlayerRequest? data =
+                                ProtocolJson.ReadData<KickPlayerRequest>(request.Data);
+
+                            if (data == null || data.RoomId <= 0 || string.IsNullOrWhiteSpace(data.PlayerName))
+                            {
+                                result = new KickPlayerResponse
+                                {
+                                    Success = false,
+                                    Message = "Thông tin kick người chơi không hợp lệ."
+                                };
+                                break;
+                            }
+
+                            if (!roomManager.TryKickPlayer(
+                                data.RoomId,
+                                clientConn,
+                                data.PlayerName,
+                                out KickedPlayerNotification? kickedNotif,
+                                out RoomUpdateNotification? updateNotif,
+                                out string kickError))
+                            {
+                                result = new KickPlayerResponse
+                                {
+                                    Success = false,
+                                    Message = kickError
+                                };
+                                break;
+                            }
+
+                            if (kickedNotif != null)
+                                kickedNotifications.Add(kickedNotif);
+                            if (updateNotif != null)
+                                notifications.Add(updateNotif);
+
+                            result = new KickPlayerResponse
+                            {
+                                Success = true,
+                                Message = $"Đã mời {data.PlayerName.Trim()} ra khỏi phòng."
+                            };
+
+                            WriteLog($"HostId = {hostIdDangNhap.Value} da kick Player {data.PlayerName.Trim()} khoi RoomId = {data.RoomId}.");
                             break;
                         }
                     case MessageTypes.LeaveRoomRequest:
@@ -968,6 +1091,26 @@ namespace QUIZLIVE.server
                         Message = "Server khong the xu ly yeu cau tham gia phong."
                     };
                 }
+                else if (request.Type == MessageTypes.ToggleLockRoomRequest)
+                {
+                    responseType = MessageTypes.ToggleLockRoomResponse;
+
+                    result = new ToggleLockRoomResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the thay doi trang thai khoa phong."
+                    };
+                }
+                else if (request.Type == MessageTypes.KickPlayerRequest)
+                {
+                    responseType = MessageTypes.KickPlayerResponse;
+
+                    result = new KickPlayerResponse
+                    {
+                        Success = false,
+                        Message = "Server khong the kick nguoi choi."
+                    };
+                }
                 else
                 {
                     responseType = request.Type switch
@@ -1236,6 +1379,33 @@ namespace QUIZLIVE.server
                 {
                     WriteLog(
                         $"Khong gui duoc bang xep hang RoomId = {roomId}: {ex.Message}");
+                }
+            }
+        }
+
+        private async Task SendKickedNotificationsAsync(
+            IEnumerable<KickedPlayerNotification> notifications)
+        {
+            foreach (KickedPlayerNotification item in notifications)
+            {
+                NetworkMessage message = new NetworkMessage
+                {
+                    Type = MessageTypes.KickedFromRoom,
+                    Data = ProtocolJson.ToElement(
+                        new KickedFromRoomMessage
+                        {
+                            RoomId = item.RoomId,
+                            Reason = item.Reason
+                        })
+                };
+
+                try
+                {
+                    await item.TargetConnection.SendMessageAsync(message);
+                }
+                catch (Exception ex)
+                {
+                    WriteLog($"Khong gui duoc thong bao kick RoomId = {item.RoomId}: {ex.Message}");
                 }
             }
         }

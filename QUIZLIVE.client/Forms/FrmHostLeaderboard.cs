@@ -6,6 +6,7 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using QUIZLIVE.client.Services;
 using QUIZLIVE.shared.Messages;
 
 namespace QUIZLIVE.client.Forms
@@ -59,6 +60,10 @@ namespace QUIZLIVE.client.Forms
             LoadResults(_sortedResults);
             PositionOverlayControls();
 
+            btnSoundToggle.Click += (s, e) => SoundEffectService.ToggleMute();
+            SoundEffectService.MuteChanged += UpdateSoundButtonUi;
+            UpdateSoundButtonUi();
+
             Load += (s, e) =>
             {
                 PositionOverlayControls();
@@ -70,6 +75,8 @@ namespace QUIZLIVE.client.Forms
             {
                 dgvLeaderboard.ClearSelection();
                 dgvLeaderboard.CurrentCell = null;
+                if (_sortedResults.Count > 0)
+                    SoundEffectService.PlayVictoryFanfare();
             };
 
             Resize += (s, e) =>
@@ -192,6 +199,34 @@ namespace QUIZLIVE.client.Forms
             int btnX = bg.X + (int)Math.Round(bg.Width * (948f / DesignWidth)) - btnW;
             int btnY = bg.Y + (int)Math.Round(bg.Height * (516f / DesignHeight));
             btnClose.Bounds = new Rectangle(btnX, btnY, btnW, btnH);
+
+            int soundBtnW = Math.Max(118, (int)Math.Round(bg.Width * (138f / DesignWidth)));
+            int gap = Math.Max(8, (int)Math.Round(bg.Width * (10f / DesignWidth)));
+            btnSoundToggle.Bounds = new Rectangle(btnX - soundBtnW - gap, btnY, soundBtnW, btnH);
+        }
+
+        private void UpdateSoundButtonUi()
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(UpdateSoundButtonUi));
+                return;
+            }
+
+            if (SoundEffectService.IsMuted)
+            {
+                btnSoundToggle.Text = "Âm thanh: TẮT";
+                btnSoundToggle.ForeColor = Color.FromArgb(205, 194, 232);
+            }
+            else
+            {
+                btnSoundToggle.Text = "Âm thanh: BẬT";
+                btnSoundToggle.ForeColor = Color.White;
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -334,7 +369,7 @@ namespace QUIZLIVE.client.Forms
             if (string.IsNullOrWhiteSpace(_subtitleText))
                 return;
 
-            float maxWidth = bg.Width * (728f / DesignWidth);
+            float maxWidth = bg.Width * (584f / DesignWidth);
             float pillX = bg.X + bg.Width * (76f / DesignWidth);
             float pillY = bg.Y + bg.Height * (520f / DesignHeight);
             float pillH = Math.Max(20f, bg.Height * (32f / DesignHeight));
@@ -395,6 +430,7 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            SoundEffectService.MuteChanged -= UpdateSoundButtonUi;
             _backgroundImage?.Dispose();
             _backgroundImage = null;
             base.OnFormClosed(e);

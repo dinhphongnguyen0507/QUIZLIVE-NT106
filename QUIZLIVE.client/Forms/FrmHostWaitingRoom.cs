@@ -23,8 +23,11 @@ namespace QUIZLIVE.client.Forms
         private readonly System.Windows.Forms.Timer _liveTimer;
         private bool _hasLiveLeaderboard;
         private bool _leaderboardShown;
+        private bool _isRoomLocked;
+        private bool _isGameStarted;
         private int _liveCurrentQuestionIndex;
         private int _liveQuestionDurationMs = 10000;
+        private int _lastCountdownTickSecond = -1;
         private DateTime _liveQuestionEndUtc;
 
         public FrmHostWaitingRoom()
@@ -60,6 +63,10 @@ namespace QUIZLIVE.client.Forms
             btnClose.Click += (s, e) => Close();
             btnCopyPin.Click += BtnCopyPin_Click;
             btnStart.Click += BtnStart_Click;
+            btnLockRoom.Click += BtnLockRoom_Click;
+            btnSoundToggle.Click += (s, e) => SoundEffectService.ToggleMute();
+            SoundEffectService.MuteChanged += UpdateSoundButtonUi;
+            UpdateSoundButtonUi();
 
             KeyDown += (s, e) =>
             {
@@ -168,14 +175,173 @@ namespace QUIZLIVE.client.Forms
             return "127.0.0.1";
         }
 
+        private void UpdateSoundButtonUi()
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(UpdateSoundButtonUi));
+                return;
+            }
+
+            if (SoundEffectService.IsMuted)
+            {
+                btnSoundToggle.Text = "Âm thanh: TẮT";
+                btnSoundToggle.ForeColor = Color.Silver;
+            }
+            else
+            {
+                btnSoundToggle.Text = "Âm thanh: BẬT";
+                btnSoundToggle.ForeColor = Color.FromArgb(105, 240, 174);
+            }
+        }
+
         private void SwitchToLiveMode()
         {
+            _isGameStarted = true;
+            btnLockRoom.Enabled = false;
             pnlWaitingView.Visible = false;
             pnlLiveView.Visible = true;
             lblJoinTitle.Text = "TIẾN ĐỘ TRẬN ĐẤU";
             lblRoomStateBadge.Text = "● ĐANG THI ĐẤU";
             lblRoomStateBadge.ForeColor = Color.FromArgb(255, 92, 168);
             lblRoomStateBadge.BackColor = Color.FromArgb(54, 23, 41);
+        }
+
+        private void UpdateLockRoomUi()
+        {
+            if (_isRoomLocked)
+            {
+                btnLockRoom.Text = "Mở khóa phòng";
+                btnLockRoom.BackColor = Color.FromArgb(183, 28, 28);
+                btnLockRoom.ForeColor = Color.White;
+                btnLockRoom.FlatAppearance.BorderColor = Color.FromArgb(255, 138, 128);
+
+                if (!_isGameStarted)
+                {
+                    lblRoomStateBadge.Text = "● PHÒNG ĐANG KHÓA";
+                    lblRoomStateBadge.ForeColor = Color.FromArgb(255, 213, 79);
+                    lblRoomStateBadge.BackColor = Color.FromArgb(58, 42, 18);
+                }
+            }
+            else
+            {
+                btnLockRoom.Text = "Khóa phòng";
+                btnLockRoom.BackColor = Color.FromArgb(46, 46, 46);
+                btnLockRoom.ForeColor = Color.FromArgb(255, 213, 79);
+                btnLockRoom.FlatAppearance.BorderColor = Color.FromArgb(255, 213, 79);
+
+                if (!_isGameStarted)
+                {
+                    lblRoomStateBadge.Text = "● ĐANG CHỜ NGƯỜI CHƠI";
+                    lblRoomStateBadge.ForeColor = Color.FromArgb(105, 240, 174);
+                    lblRoomStateBadge.BackColor = Color.FromArgb(28, 46, 36);
+                }
+            }
+        }
+
+        private async void BtnLockRoom_Click(object? sender, EventArgs e)
+        {
+            if (_networkService == null || _roomId <= 0 || _isGameStarted)
+                return;
+
+            bool targetLock = !_isRoomLocked;
+            btnLockRoom.Enabled = false;
+
+            try
+            {
+                var request = new NetworkMessage
+                {
+                    Type = MessageTypes.ToggleLockRoomRequest,
+                    Data = ProtocolJson.ToElement(new ToggleLockRoomRequest
+                    {
+                        RoomId = _roomId,
+                        IsLocked = targetLock
+                    })
+                };
+
+                NetworkMessage response = await _networkService.SendRequestAsync(
+                    request,
+                    MessageTypes.ToggleLockRoomResponse);
+
+                ToggleLockRoomResponse? res =
+                    ProtocolJson.ReadData<ToggleLockRoomResponse>(response.Data);
+
+                if (res == null || !res.Success)
+                {
+                    MessageBox.Show(
+                        res?.Message ?? "Không thể thay đổi trạng thái khóa phòng.",
+                        "Thông báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                _isRoomLocked = res.IsLocked;
+                UpdateLockRoomUi();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi khóa/mở phòng:\n" + ex.Message);
+            }
+            finally
+            {
+                if (!IsDisposed && !_isGameStarted)
+                    btnLockRoom.Enabled = true;
+            }
+        }
+
+        private async System.Threading.Tasks.Task KickPlayerAsync(string playerName)
+        {
+            if (_networkService == null || _roomId <= 0 || _isGameStarted)
+                return;
+
+            DialogResult confirm = MessageBox.Show(
+                this,
+                $"Bạn có chắc muốn mời '{playerName}' ra khỏi phòng không?",
+                "Xác nhận Kick",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm != DialogResult.Yes)
+                return;
+
+            try
+            {
+                var request = new NetworkMessage
+                {
+                    Type = MessageTypes.KickPlayerRequest,
+                    Data = ProtocolJson.ToElement(new KickPlayerRequest
+                    {
+                        RoomId = _roomId,
+                        PlayerName = playerName
+                    })
+                };
+
+                NetworkMessage response = await _networkService.SendRequestAsync(
+                    request,
+                    MessageTypes.KickPlayerResponse);
+
+                KickPlayerResponse? res =
+                    ProtocolJson.ReadData<KickPlayerResponse>(response.Data);
+
+                if (res == null || !res.Success)
+                {
+                    MessageBox.Show(
+                        this,
+                        res?.Message ?? "Không thể mời người chơi ra khỏi phòng.",
+                        "Thông báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Lỗi khi kick người chơi:\n" + ex.Message);
+            }
         }
 
         private void UpdateLiveMatchPanel(GameResultsMessage data)
@@ -201,6 +367,7 @@ namespace QUIZLIVE.client.Forms
             if (data.QuestionIndex > 0 && data.QuestionIndex != _liveCurrentQuestionIndex)
             {
                 _liveCurrentQuestionIndex = data.QuestionIndex;
+                _lastCountdownTickSecond = -1;
                 _liveQuestionDurationMs = Math.Max(1000, data.TimeLimitSeconds * 1000);
                 _liveQuestionEndUtc = DateTime.UtcNow.AddSeconds(Math.Max(0, data.RemainingSeconds));
                 RefreshLiveCountdownVisuals();
@@ -238,8 +405,22 @@ namespace QUIZLIVE.client.Forms
                 0,
                 trackWidth);
 
+            if (displaySeconds >= 1 && displaySeconds <= 3 && displaySeconds != _lastCountdownTickSecond)
+            {
+                _lastCountdownTickSecond = displaySeconds;
+                SoundEffectService.PlayCountdownTick();
+            }
+
             if (remainingMs <= 0)
+            {
+                if (_lastCountdownTickSecond != 0)
+                {
+                    _lastCountdownTickSecond = 0;
+                    SoundEffectService.PlayTimeUp();
+                }
+
                 _liveTimer.Stop();
+            }
         }
 
         private void ShowLeaderboardOnUiThread(GameResultsMessage data)
@@ -264,6 +445,7 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            SoundEffectService.MuteChanged -= UpdateSoundButtonUi;
             _liveTimer.Stop();
             _liveTimer.Dispose();
 
@@ -278,6 +460,20 @@ namespace QUIZLIVE.client.Forms
         {
             _maPin = maPin;
             lblPin.Text = maPin;
+        }
+
+        private void ClearPlayerListControls()
+        {
+            while (flpPlayers.Controls.Count > 0)
+            {
+                Control ctrl = flpPlayers.Controls[0];
+                flpPlayers.Controls.RemoveAt(0);
+                if (!ReferenceEquals(ctrl, lblPlayerEmpty))
+                {
+                    ctrl.ContextMenuStrip?.Dispose();
+                    ctrl.Dispose();
+                }
+            }
         }
 
         public void SetPlayers(IEnumerable<string> danhSach)
@@ -295,19 +491,17 @@ namespace QUIZLIVE.client.Forms
                 return;
             }
 
+            int previousCount = _danhSachPlayer.Count;
             _danhSachPlayer.Clear();
             _danhSachPlayer.AddRange(danhSach);
+
+            if (!_hasLiveLeaderboard && _danhSachPlayer.Count > previousCount)
+                SoundEffectService.PlayPlayerJoin();
 
             flpPlayers.SuspendLayout();
             try
             {
-                while (flpPlayers.Controls.Count > 0)
-                {
-                    Control ctrl = flpPlayers.Controls[0];
-                    flpPlayers.Controls.RemoveAt(0);
-                    if (!ReferenceEquals(ctrl, lblPlayerEmpty))
-                        ctrl.Dispose();
-                }
+                ClearPlayerListControls();
 
                 lblPlayerCount.Text = _danhSachPlayer.Count.ToString();
                 lblPlayerTitle.Text =
@@ -319,23 +513,60 @@ namespace QUIZLIVE.client.Forms
                     return;
                 }
 
+                int rowWidth = Math.Max(180, flpPlayers.ClientSize.Width - 25);
+
                 foreach (string tenPlayer in _danhSachPlayer)
                 {
-                    Label lblPlayer = new Label
+                    string cleanName = tenPlayer;
+
+                    Panel rowPanel = new Panel
                     {
-                        Text = tenPlayer,
-                        ForeColor = Color.White,
-                        BackColor = Color.FromArgb(38, 38, 38),
-                        Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                        TextAlign = ContentAlignment.MiddleLeft,
-                        Size = new Size(
-                            Math.Max(150, flpPlayers.ClientSize.Width - 25),
-                            48),
+                        Size = new Size(rowWidth, 48),
                         Margin = new Padding(2, 4, 2, 4),
-                        Padding = new Padding(12, 0, 0, 0)
+                        BackColor = Color.FromArgb(38, 38, 38)
                     };
 
-                    flpPlayers.Controls.Add(lblPlayer);
+                    Label lblPlayer = new Label
+                    {
+                        Text = cleanName,
+                        Dock = DockStyle.Fill,
+                        ForeColor = Color.White,
+                        Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
+                        TextAlign = ContentAlignment.MiddleLeft,
+                        AutoEllipsis = true,
+                        Padding = new Padding(12, 0, 4, 0)
+                    };
+
+                    Button btnKick = new Button
+                    {
+                        Text = "Kick",
+                        Dock = DockStyle.Right,
+                        Width = 60,
+                        BackColor = Color.FromArgb(38, 38, 38),
+                        ForeColor = Color.FromArgb(255, 120, 120),
+                        Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                        FlatStyle = FlatStyle.Flat,
+                        Cursor = Cursors.Hand,
+                        UseVisualStyleBackColor = false
+                    };
+                    btnKick.FlatAppearance.BorderColor = Color.FromArgb(160, 62, 62);
+                    btnKick.FlatAppearance.BorderSize = 1;
+                    btnKick.FlatAppearance.MouseOverBackColor = Color.FromArgb(52, 34, 34);
+                    btnKick.FlatAppearance.MouseDownBackColor = Color.FromArgb(198, 40, 40);
+                    btnKick.Click += async (s, e) => await KickPlayerAsync(cleanName);
+
+                    ContextMenuStrip menu = new ContextMenuStrip();
+                    ToolStripMenuItem kickMenuItem = new ToolStripMenuItem($"Kick '{cleanName}' khỏi phòng");
+                    kickMenuItem.Click += async (s, e) => await KickPlayerAsync(cleanName);
+                    menu.Items.Add(kickMenuItem);
+
+                    rowPanel.ContextMenuStrip = menu;
+                    lblPlayer.ContextMenuStrip = menu;
+
+                    rowPanel.Controls.Add(lblPlayer);
+                    rowPanel.Controls.Add(btnKick);
+
+                    flpPlayers.Controls.Add(rowPanel);
                 }
             }
             finally
@@ -367,13 +598,7 @@ namespace QUIZLIVE.client.Forms
             flpPlayers.SuspendLayout();
             try
             {
-                while (flpPlayers.Controls.Count > 0)
-                {
-                    Control ctrl = flpPlayers.Controls[0];
-                    flpPlayers.Controls.RemoveAt(0);
-                    if (!ReferenceEquals(ctrl, lblPlayerEmpty))
-                        ctrl.Dispose();
-                }
+                ClearPlayerListControls();
 
                 lblPlayerCount.Text = list.Count.ToString();
                 lblPlayerTitle.Text = $"NGƯỜI THAM GIA ({list.Count})";
@@ -536,6 +761,7 @@ namespace QUIZLIVE.client.Forms
                 cboTimeLimit.Enabled = false;
                 chkShuffleQuestions.Enabled = false;
                 SwitchToLiveMode();
+                SoundEffectService.PlayGameStart();
             }
             catch (Exception ex)
             {

@@ -15,6 +15,7 @@ namespace QUIZLIVE.client.Forms
         private readonly ClientNetworkService? _networkService;
         private readonly int _roomId;
         private bool _leaveSent;
+        private bool _wasKicked;
         private FrmPlayerGame? _gameplayForm;
         private QuestionMessage? _pendingQuestion;
         private bool _gameStartedHandled;
@@ -70,6 +71,30 @@ namespace QUIZLIVE.client.Forms
                 SetPlayers(data.Players);
                 return;
             }
+            if (message.Type == MessageTypes.KickedFromRoom)
+            {
+                KickedFromRoomMessage? data =
+                    ProtocolJson.ReadData<KickedFromRoomMessage>(message.Data);
+
+                if (data == null)
+                    return;
+
+                if (data.RoomId > 0 && data.RoomId != _roomId)
+                    return;
+
+                if (IsDisposed || Disposing)
+                    return;
+
+                if (IsHandleCreated)
+                {
+                    BeginInvoke(new Action(() => HandleKickedFromRoom(data.Reason)));
+                }
+                else
+                {
+                    Shown += (_, _) => HandleKickedFromRoom(data.Reason);
+                }
+                return;
+            }
             if (message.Type == MessageTypes.GameStarted)
             {
                 GameStartedMessage? data =
@@ -110,6 +135,29 @@ namespace QUIZLIVE.client.Forms
 
                 ScheduleOpenGameplay();
             }
+        }
+
+        private void HandleKickedFromRoom(string reason)
+        {
+            if (IsDisposed || Disposing || _wasKicked)
+                return;
+
+            _wasKicked = true;
+            _leaveSent = true;
+            SoundEffectService.PlayKicked();
+
+            string text = string.IsNullOrWhiteSpace(reason)
+                ? "Bạn đã bị Host mời khỏi phòng."
+                : reason;
+
+            MessageBox.Show(
+                this,
+                text,
+                "Đã bị mời khỏi phòng",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+
+            Close();
         }
 
         private void ScheduleOpenGameplay()

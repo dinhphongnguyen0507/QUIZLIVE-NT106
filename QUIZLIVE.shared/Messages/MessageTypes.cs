@@ -39,6 +39,11 @@ namespace QUIZLIVE.shared.Messages
         public const string GetMatchHistoryResponse = "GET_MATCH_HISTORY_RESPONSE";
         public const string GetMatchResultsRequest = "GET_MATCH_RESULTS_REQUEST";
         public const string GetMatchResultsResponse = "GET_MATCH_RESULTS_RESPONSE";
+        public const string ToggleLockRoomRequest = "TOGGLE_LOCK_ROOM_REQUEST";
+        public const string ToggleLockRoomResponse = "TOGGLE_LOCK_ROOM_RESPONSE";
+        public const string KickPlayerRequest = "KICK_PLAYER_REQUEST";
+        public const string KickPlayerResponse = "KICK_PLAYER_RESPONSE";
+        public const string KickedFromRoom = "KICKED_FROM_ROOM";
 
     }
 }

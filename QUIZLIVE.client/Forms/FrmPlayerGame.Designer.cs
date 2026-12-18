@@ -25,6 +25,7 @@ namespace QUIZLIVE.client.Forms
             lblBrand = new Label();
             lblQuestionNumber = new Label();
             lblPlayerInfo = new Label();
+            btnSoundToggle = new Button();
             lblQuestion = new Label();
             layoutCenter = new TableLayoutPanel();
             layoutTimer = new TableLayoutPanel();
@@ -69,14 +70,15 @@ namespace QUIZLIVE.client.Forms
             layoutHeader.Name = "layoutHeader";
             layoutHeader.Dock = DockStyle.Fill;
             layoutHeader.Margin = new Padding(0);
-            layoutHeader.ColumnCount = 3;
+            layoutHeader.ColumnCount = 4;
             layoutHeader.RowCount = 1;
             layoutHeader.GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
             layoutHeader.BackColor = Color.FromArgb(70, 23, 143);
             layoutHeader.Padding = new Padding(12, 0, 12, 0);
-            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
-            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
+            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22F));
+            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
+            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26F));
+            layoutHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 14F));
             layoutHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             // lblBrand
@@ -109,9 +111,24 @@ namespace QUIZLIVE.client.Forms
             lblPlayerInfo.TextAlign = ContentAlignment.MiddleRight;
             lblPlayerInfo.AutoEllipsis = true;
 
+            // btnSoundToggle
+            btnSoundToggle.Name = "btnSoundToggle";
+            btnSoundToggle.Dock = DockStyle.Fill;
+            btnSoundToggle.Margin = new Padding(8, 10, 0, 10);
+            btnSoundToggle.BackColor = Color.FromArgb(93, 46, 168);
+            btnSoundToggle.ForeColor = Color.White;
+            btnSoundToggle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnSoundToggle.FlatStyle = FlatStyle.Flat;
+            btnSoundToggle.FlatAppearance.BorderColor = Color.FromArgb(182, 148, 245);
+            btnSoundToggle.FlatAppearance.BorderSize = 1;
+            btnSoundToggle.FlatAppearance.MouseOverBackColor = Color.FromArgb(118, 66, 198);
+            btnSoundToggle.Cursor = Cursors.Hand;
+            btnSoundToggle.Text = "Âm: BẬT";
+
             layoutHeader.Controls.Add(lblBrand, 0, 0);
             layoutHeader.Controls.Add(lblQuestionNumber, 1, 0);
             layoutHeader.Controls.Add(lblPlayerInfo, 2, 0);
+            layoutHeader.Controls.Add(btnSoundToggle, 3, 0);
 
             // lblQuestion
             lblQuestion.Name = "lblQuestion";
@@ -328,6 +345,7 @@ namespace QUIZLIVE.client.Forms
         private Label lblBrand;
         private Label lblQuestionNumber;
         private Label lblPlayerInfo;
+        private Button btnSoundToggle;
         private Label lblQuestion;
         private TableLayoutPanel layoutCenter;
         private TableLayoutPanel layoutTimer;

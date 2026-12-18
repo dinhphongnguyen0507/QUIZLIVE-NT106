@@ -24,6 +24,7 @@ namespace QUIZLIVE.client.Forms
         private QuestionMessage? _currentQuestion;      
         private int _remainingSeconds;
         private int _totalDurationMs;
+        private int _lastCountdownTickSecond = -1;
         private DateTime _questionEndUtc;
         private double _currentTimeRatio;
         private bool _timeUp;
@@ -65,6 +66,34 @@ namespace QUIZLIVE.client.Forms
             // Form tu nhan cau hoi tu Server, khong phu thuoc vao FrmLobby
             if (_networkService != null)
                 _networkService.MessageReceived += NetworkService_MessageReceived;
+
+            btnSoundToggle.Click += (s, e) => SoundEffectService.ToggleMute();
+            SoundEffectService.MuteChanged += UpdateSoundButtonUi;
+            UpdateSoundButtonUi();
+        }
+
+        private void UpdateSoundButtonUi()
+        {
+            if (IsDisposed || Disposing)
+                return;
+
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(UpdateSoundButtonUi));
+                return;
+            }
+
+            if (SoundEffectService.IsMuted)
+            {
+                btnSoundToggle.Text = "Âm: TẮT";
+                btnSoundToggle.ForeColor = Color.FromArgb(215, 204, 240);
+            }
+            else
+            {
+                btnSoundToggle.Text = "Âm: BẬT";
+                btnSoundToggle.ForeColor = Color.White;
+            }
         }
 
 
@@ -254,8 +283,12 @@ namespace QUIZLIVE.client.Forms
             _totalDurationMs = totalSeconds * 1000;
             _questionEndUtc = DateTime.UtcNow.AddMilliseconds(_totalDurationMs);
             _remainingSeconds = totalSeconds;
+            _lastCountdownTickSecond = -1;
             _timeUp = false;
             _selectedOption = null;
+
+            if (question.QuestionIndex == 1)
+                SoundEffectService.PlayGameStart();
 
             lblQuestionNumber.Text = question.TotalQuestions > 0
                 ? $"Câu {question.QuestionIndex} / {question.TotalQuestions}"
@@ -351,12 +384,14 @@ namespace QUIZLIVE.client.Forms
 
                 if (ketQua.IsCorrect)
                 {
+                    SoundEffectService.PlayAnswerCorrect();
                     lblStatus.Text =
                         $"Chính xác! +{ketQua.PointsAwarded} điểm. " +
                         $"Tổng điểm: {ketQua.TotalScore}";
                 }
                 else
                 {
+                    SoundEffectService.PlayAnswerWrong();
                     lblStatus.Text =
                         $"Chưa chính xác. +0 điểm. " +
                         $"Tổng điểm: {ketQua.TotalScore}";
@@ -387,6 +422,12 @@ namespace QUIZLIVE.client.Forms
             _remainingSeconds = secondsLeft;
             lblTimer.Text = secondsLeft.ToString();
 
+            if (_selectedOption == null && secondsLeft >= 1 && secondsLeft <= 3 && secondsLeft != _lastCountdownTickSecond)
+            {
+                _lastCountdownTickSecond = secondsLeft;
+                SoundEffectService.PlayCountdownTick();
+            }
+
             Color barColor = remainingMs <= 5000.0
                 ? Color.FromArgb(226, 27, 60)
                 : Color.FromArgb(70, 23, 143);
@@ -416,6 +457,8 @@ namespace QUIZLIVE.client.Forms
 
             _timeUp = true;
             questionTimer.Stop();
+            if (_selectedOption == null)
+                SoundEffectService.PlayTimeUp();
             UpdateTimeBar(0.0);
             pnlTimeBarFill.BackColor = Color.FromArgb(103, 106, 115);
 
@@ -434,6 +477,7 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            SoundEffectService.MuteChanged -= UpdateSoundButtonUi;
             questionTimer.Stop();
 
             if (_networkService != null)

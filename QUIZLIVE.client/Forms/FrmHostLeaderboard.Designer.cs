@@ -20,6 +20,7 @@ namespace QUIZLIVE.client.Forms
         private void InitializeComponent()
         {
             dgvLeaderboard = new DataGridView();
+            btnSoundToggle = new Button();
             btnClose = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvLeaderboard).BeginInit();
             SuspendLayout();
@@ -69,6 +70,21 @@ namespace QUIZLIVE.client.Forms
 
             dgvLeaderboard.RowTemplate.Height = 36;
 
+            // btnSoundToggle
+            btnSoundToggle.Name = "btnSoundToggle";
+            btnSoundToggle.Text = "Âm thanh: BẬT";
+            btnSoundToggle.Location = new Point(676, 518);
+            btnSoundToggle.Size = new Size(138, 38);
+            btnSoundToggle.BackColor = Color.FromArgb(68, 18, 148);
+            btnSoundToggle.ForeColor = Color.White;
+            btnSoundToggle.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnSoundToggle.FlatStyle = FlatStyle.Flat;
+            btnSoundToggle.FlatAppearance.BorderColor = Color.FromArgb(198, 152, 255);
+            btnSoundToggle.FlatAppearance.BorderSize = 1;
+            btnSoundToggle.FlatAppearance.MouseOverBackColor = Color.FromArgb(104, 42, 198);
+            btnSoundToggle.FlatAppearance.MouseDownBackColor = Color.FromArgb(54, 12, 130);
+            btnSoundToggle.Cursor = Cursors.Hand;
+
             // btnClose
             btnClose.Name = "btnClose";
             btnClose.Text = "Đóng";
@@ -95,6 +111,7 @@ namespace QUIZLIVE.client.Forms
             Name = "FrmHostLeaderboard";
             Text = "QuizLive - Bảng xếp hạng (Host)";
             Controls.Add(dgvLeaderboard);
+            Controls.Add(btnSoundToggle);
             Controls.Add(btnClose);
 
             ((System.ComponentModel.ISupportInitialize)dgvLeaderboard).EndInit();
@@ -103,6 +120,7 @@ namespace QUIZLIVE.client.Forms
         #endregion
 
         private DataGridView dgvLeaderboard;
+        private Button btnSoundToggle;
         private Button btnClose;
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using QUIZLIVE.client.Services;
 using QUIZLIVE.shared.Messages;
 
 namespace QUIZLIVE.client.Forms
@@ -45,6 +46,7 @@ namespace QUIZLIVE.client.Forms
             {
                 dgvLeaderboard.ClearSelection();
                 dgvLeaderboard.CurrentCell = null;
+                SoundEffectService.PlayVictoryFanfare();
             };
         }
 

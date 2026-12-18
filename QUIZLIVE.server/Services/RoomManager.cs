@@ -60,6 +60,7 @@ namespace QUIZLIVE.server.Services
 
             public int CurrentQuestionIndex { get; set; } = -1;
             public DateTime CurrentQuestionStartedUtc { get; set; }
+            public bool IsLocked { get; set; }
             public bool IsFinished { get; set; }
             public bool ResultsFinalized { get; set; }
         }
@@ -68,6 +69,110 @@ namespace QUIZLIVE.server.Services
         private readonly Dictionary<int, RoomSession> _rooms = new();
         private readonly Dictionary<ClientConnection, int> _playerRoomMap = new();
         private readonly Dictionary<ClientConnection, int> _hostRoomMap = new();
+
+        public bool IsRoomLocked(int roomId)
+        {
+            lock (_lock)
+            {
+                return _rooms.TryGetValue(roomId, out var room) && room.IsLocked;
+            }
+        }
+
+        public bool TrySetRoomLocked(
+            int roomId,
+            ClientConnection hostConnection,
+            bool isLocked,
+            out string errorMessage)
+        {
+            errorMessage = "";
+
+            lock (_lock)
+            {
+                if (!_hostRoomMap.TryGetValue(hostConnection, out int roomDangQuanLy) ||
+                    roomDangQuanLy != roomId ||
+                    !_rooms.TryGetValue(roomId, out var room) ||
+                    !ReferenceEquals(room.HostConnection, hostConnection))
+                {
+                    errorMessage = "Bạn không có quyền quản lý phòng này.";
+                    return false;
+                }
+
+                if (room.CurrentQuestionIndex >= 0 || room.IsFinished)
+                {
+                    errorMessage = "Trận đấu đã bắt đầu, không thể thay đổi trạng thái khóa phòng.";
+                    return false;
+                }
+
+                room.IsLocked = isLocked;
+                return true;
+            }
+        }
+
+        public bool TryKickPlayer(
+            int roomId,
+            ClientConnection hostConnection,
+            string playerName,
+            out KickedPlayerNotification? kickedNotification,
+            out RoomUpdateNotification? roomUpdate,
+            out string errorMessage)
+        {
+            kickedNotification = null;
+            roomUpdate = null;
+            errorMessage = "";
+
+            string cleanName = playerName.Trim();
+            if (string.IsNullOrWhiteSpace(cleanName))
+            {
+                errorMessage = "Tên người chơi không hợp lệ.";
+                return false;
+            }
+
+            lock (_lock)
+            {
+                if (!_hostRoomMap.TryGetValue(hostConnection, out int roomDangQuanLy) ||
+                    roomDangQuanLy != roomId ||
+                    !_rooms.TryGetValue(roomId, out var room) ||
+                    !ReferenceEquals(room.HostConnection, hostConnection))
+                {
+                    errorMessage = "Bạn không có quyền quản lý phòng này.";
+                    return false;
+                }
+
+                if (room.CurrentQuestionIndex >= 0 || room.IsFinished)
+                {
+                    errorMessage = "Chỉ có thể mời người chơi ra khỏi phòng khi đang ở sảnh chờ.";
+                    return false;
+                }
+
+                PlayerSession? player = room.Players.FirstOrDefault(
+                    p => string.Equals(p.PlayerName, cleanName, StringComparison.OrdinalIgnoreCase));
+
+                if (player == null)
+                {
+                    errorMessage = "Không tìm thấy người chơi trong phòng.";
+                    return false;
+                }
+
+                room.Players.Remove(player);
+                _playerRoomMap.Remove(player.Connection);
+
+                kickedNotification = new KickedPlayerNotification(
+                    roomId,
+                    player.Connection,
+                    "Bạn đã bị Host mời khỏi phòng.");
+
+                var targets = BuildTargetConnections(room);
+                if (targets.Count > 0)
+                {
+                    roomUpdate = new RoomUpdateNotification(
+                        roomId,
+                        targets,
+                        room.Players.Select(p => p.PlayerName).ToList());
+                }
+
+                return true;
+            }
+        }
 
         public void RegisterHostRoom(int roomId, ClientConnection hostConnection)
         {
@@ -568,6 +673,12 @@ namespace QUIZLIVE.server.Services
         int RemainingSeconds,
         int AnsweredCount,
         int TotalPlayers
+    );
+
+    public sealed record KickedPlayerNotification(
+        int RoomId,
+        ClientConnection TargetConnection,
+        string Reason
     );
 
 }
