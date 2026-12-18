@@ -8,12 +8,19 @@ namespace QUIZLIVE.client.Forms
 {
     public partial class FrmPlayerGame : Form
     {
+        private static readonly float[] QuestionFontSizes = { 21F, 19F, 17F, 15.5F, 14F, 12.5F, 11F, 9.5F };
+        private static readonly float[] AnswerFontSizes = { 18.5F, 16.5F, 15F, 13.5F, 12F, 10.5F };
+        private static readonly Color CanvasBg = Color.FromArgb(244, 242, 248);
+
         private readonly int _roomId;
         private readonly string _playerName = "Player";
         private readonly ClientNetworkService? _networkService;
         private readonly Button[] _answerButtons;
         private readonly Color[] _answerColors;
+        private readonly Font[] _questionFonts;
+        private readonly Font[] _answerFonts;
         private readonly string[] _symbols = { "A.", "B.", "C.", "D." };
+        private string[] _currentOptions = { "...", "...", "...", "..." };
 
         // Khoa dong bo: cau hoi co the toi tu luong nhan TCP truoc khi form hien len
         private readonly object _sync = new();
@@ -29,6 +36,7 @@ namespace QUIZLIVE.client.Forms
         private double _currentTimeRatio;
         private bool _timeUp;
         private bool _resultsShown;
+        private bool _answerRevealed;
         private string? _selectedOption;
 
         public FrmPlayerGame()
@@ -57,6 +65,11 @@ namespace QUIZLIVE.client.Forms
                 btnAnswerC.BackColor,
                 btnAnswerD.BackColor
             };
+            _questionFonts = Array.ConvertAll(QuestionFontSizes, s => new Font("Segoe UI", s, FontStyle.Bold));
+            _answerFonts = Array.ConvertAll(AnswerFontSizes, s => new Font("Segoe UI", s, FontStyle.Bold));
+
+            lblQuestion.SizeChanged += (s, e) => AdjustQuestionFont();
+            btnAnswerA.SizeChanged += (s, e) => AdjustAnswerFonts();
 
             string cleanName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
             _playerName = cleanName;
@@ -197,13 +210,19 @@ namespace QUIZLIVE.client.Forms
 
             foreach (Button answerButton in _answerButtons)
             {
+                LockButtonVisual(
+                    answerButton,
+                    Color.FromArgb(196, 193, 208),
+                    Color.FromArgb(92, 86, 108),
+                    0,
+                    Color.Empty);
                 answerButton.Enabled = false;
-                answerButton.Cursor = Cursors.Default;
             }
 
             lblQuestionNumber.Text = "HOÀN THÀNH";
 
             lblQuestion.Text = "Bạn đã hoàn thành bộ câu hỏi!";
+            AdjustQuestionFont();
 
             lblTimer.Text = "0";
 
@@ -285,6 +304,7 @@ namespace QUIZLIVE.client.Forms
             _remainingSeconds = totalSeconds;
             _lastCountdownTickSecond = -1;
             _timeUp = false;
+            _answerRevealed = false;
             _selectedOption = null;
 
             if (question.QuestionIndex == 1)
@@ -295,6 +315,7 @@ namespace QUIZLIVE.client.Forms
                 : $"Câu {question.QuestionIndex}";
 
             lblQuestion.Text = question.QuestionText;
+            AdjustQuestionFont();
             lblTimer.Text = _remainingSeconds.ToString();
             Color initialColor = totalSeconds <= 5
                 ? Color.FromArgb(226, 27, 60)
@@ -306,7 +327,7 @@ namespace QUIZLIVE.client.Forms
             lblStatus.Text = "Hãy chọn đáp án của bạn";
             lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
 
-            string[] options =
+            _currentOptions = new[]
             {
                 question.OptionA,
                 question.OptionB,
@@ -316,37 +337,252 @@ namespace QUIZLIVE.client.Forms
 
             for (int i = 0; i < _answerButtons.Length; i++)
             {
-                _answerButtons[i].BackColor = _answerColors[i];
-                _answerButtons[i].Text = $"{_symbols[i]}   {options[i]}";
-                _answerButtons[i].Enabled = true;
-                _answerButtons[i].Cursor = Cursors.Hand;
+                Color baseColor = _answerColors[i];
+                Button btn = _answerButtons[i];
+                btn.Enabled = true;
+                btn.TabStop = true;
+                btn.Cursor = Cursors.Hand;
+                btn.BackColor = baseColor;
+                btn.ForeColor = Color.White;
+                btn.FlatAppearance.BorderSize = 0;
+                btn.FlatAppearance.MouseOverBackColor = DarkenColor(baseColor, 0.14);
+                btn.FlatAppearance.MouseDownBackColor = DarkenColor(baseColor, 0.24);
+                btn.Text = $"{_symbols[i]}   {_currentOptions[i]}";
             }
 
+            AdjustAnswerFonts();
             UpdateTimeBar(1.0);
             questionTimer.Start();
         }
 
+        private void AdjustQuestionFont()
+        {
+            if (IsDisposed || Disposing || _questionFonts.Length == 0)
+                return;
+
+            int availW = lblQuestion.ClientSize.Width - 8;
+            int availH = lblQuestion.ClientSize.Height - 4;
+            if (availW <= 20 || availH <= 16)
+                return;
+
+            string text = lblQuestion.Text ?? "";
+            Font chosen = _questionFonts[_questionFonts.Length - 1];
+
+            foreach (Font f in _questionFonts)
+            {
+                Size measured = TextRenderer.MeasureText(
+                    text,
+                    f,
+                    new Size(availW, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+
+                if (measured.Height <= availH)
+                {
+                    chosen = f;
+                    break;
+                }
+            }
+
+            if (!ReferenceEquals(lblQuestion.Font, chosen))
+                lblQuestion.Font = chosen;
+        }
+
+        private void AdjustAnswerFonts()
+        {
+            if (IsDisposed || Disposing || _answerFonts.Length == 0)
+                return;
+
+            Font chosen = _answerFonts[_answerFonts.Length - 1];
+
+            foreach (Font f in _answerFonts)
+            {
+                bool allFit = true;
+                foreach (Button btn in _answerButtons)
+                {
+                    int availW = btn.ClientSize.Width - btn.Padding.Horizontal - 8;
+                    int availH = btn.ClientSize.Height - btn.Padding.Vertical - 4;
+                    if (availW <= 20 || availH <= 16)
+                        continue;
+
+                    Size measured = TextRenderer.MeasureText(
+                        btn.Text ?? "",
+                        f,
+                        new Size(availW, int.MaxValue),
+                        TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+
+                    if (measured.Height > availH)
+                    {
+                        allFit = false;
+                        break;
+                    }
+                }
+
+                if (allFit)
+                {
+                    chosen = f;
+                    break;
+                }
+            }
+
+            foreach (Button btn in _answerButtons)
+            {
+                if (!ReferenceEquals(btn.Font, chosen))
+                    btn.Font = chosen;
+            }
+        }
+
+        private static Color DarkenColor(Color baseColor, double ratio)
+        {
+            double factor = Math.Clamp(1.0 - ratio, 0.0, 1.0);
+            return Color.FromArgb(
+                (int)Math.Round(baseColor.R * factor),
+                (int)Math.Round(baseColor.G * factor),
+                (int)Math.Round(baseColor.B * factor));
+        }
+
+        private static Color FadeColor(Color baseColor, double ratio)
+        {
+            double t = Math.Clamp(ratio, 0.0, 1.0);
+            return Color.FromArgb(
+                (int)Math.Round(baseColor.R + (CanvasBg.R - baseColor.R) * t),
+                (int)Math.Round(baseColor.G + (CanvasBg.G - baseColor.G) * t),
+                (int)Math.Round(baseColor.B + (CanvasBg.B - baseColor.B) * t));
+        }
+
+        private static void LockButtonVisual(
+            Button btn,
+            Color bg,
+            Color fg,
+            int borderSize,
+            Color borderColor)
+        {
+            btn.Enabled = true;
+            btn.TabStop = false;
+            btn.Cursor = Cursors.Default;
+            btn.BackColor = bg;
+            btn.ForeColor = fg;
+            btn.FlatAppearance.MouseOverBackColor = bg;
+            btn.FlatAppearance.MouseDownBackColor = bg;
+            btn.FlatAppearance.BorderSize = borderSize;
+            if (borderSize > 0)
+                btn.FlatAppearance.BorderColor = borderColor;
+        }
+
+        private void ApplyAnswerResultColors(string selectedOption, bool isCorrect, string correctOption)
+        {
+            Color borderHighlight = Color.FromArgb(35, 27, 49);
+
+            for (int i = 0; i < _answerButtons.Length; i++)
+            {
+                Button btn = _answerButtons[i];
+                string tag = btn.Tag?.ToString() ?? "";
+                Color baseColor = _answerColors[i];
+
+                if (isCorrect)
+                {
+                    if (string.Equals(tag, selectedOption, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LockButtonVisual(
+                            btn,
+                            DarkenColor(baseColor, 0.26),
+                            Color.White,
+                            4,
+                            borderHighlight);
+                        btn.Text = $"{_symbols[i]}   {_currentOptions[i]}  ✓";
+                    }
+                    else
+                    {
+                        LockButtonVisual(
+                            btn,
+                            FadeColor(baseColor, 0.78),
+                            Color.FromArgb(132, 126, 148),
+                            0,
+                            Color.Empty);
+                        btn.Text = $"{_symbols[i]}   {_currentOptions[i]}";
+                    }
+                }
+                else
+                {
+                    if (!string.IsNullOrEmpty(correctOption) &&
+                        string.Equals(tag, correctOption, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LockButtonVisual(
+                            btn,
+                            DarkenColor(baseColor, 0.18),
+                            Color.White,
+                            4,
+                            borderHighlight);
+                        btn.Text = $"{_symbols[i]}   {_currentOptions[i]}  ✓";
+                    }
+                    else if (string.Equals(tag, selectedOption, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LockButtonVisual(
+                            btn,
+                            FadeColor(baseColor, 0.58),
+                            Color.FromArgb(78, 68, 96),
+                            2,
+                            Color.FromArgb(165, 155, 182));
+                        btn.Text = $"{_symbols[i]}   {_currentOptions[i]}  ✗";
+                    }
+                    else
+                    {
+                        LockButtonVisual(
+                            btn,
+                            FadeColor(baseColor, 0.80),
+                            Color.FromArgb(138, 132, 154),
+                            0,
+                            Color.Empty);
+                        btn.Text = $"{_symbols[i]}   {_currentOptions[i]}";
+                    }
+                }
+            }
+
+            AdjustAnswerFonts();
+        }
 
         private async void btnAnswer_Click(object? sender, EventArgs e)
         {
             if (_timeUp || _selectedOption != null ||
-                sender is not Button button)
+                _currentQuestion == null || sender is not Button button)
                 return;
 
-            if (_networkService == null || _currentQuestion == null)
+            if (_networkService == null)
             {
-                MessageBox.Show("Không có kết nối hoặc câu hỏi hiện tại.");
+                MessageBox.Show("Không có kết nối tới Server.");
                 return;
             }
+
             string selectedOption = button.Tag?.ToString() ?? "";
             _selectedOption = selectedOption;
-            foreach (Button answerButton in _answerButtons)
+
+            for (int i = 0; i < _answerButtons.Length; i++)
             {
-                answerButton.Enabled = false;
-                answerButton.Cursor = Cursors.Default;
+                Button answerButton = _answerButtons[i];
+                Color baseColor = _answerColors[i];
+
+                if (ReferenceEquals(answerButton, button))
+                {
+                    LockButtonVisual(
+                        answerButton,
+                        DarkenColor(baseColor, 0.20),
+                        Color.White,
+                        2,
+                        Color.FromArgb(35, 27, 49));
+                    answerButton.Text = $"{_symbols[i]}   {_currentOptions[i]}  (Đã chọn)";
+                }
+                else
+                {
+                    LockButtonVisual(
+                        answerButton,
+                        FadeColor(baseColor, 0.65),
+                        Color.FromArgb(120, 114, 136),
+                        0,
+                        Color.Empty);
+                }
             }
 
-            button.Text += "  (Đã chọn)";
+            AdjustAnswerFonts();
+            lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
             lblStatus.Text = "Đang gửi đáp án đến Server...";
 
             try
@@ -376,29 +612,40 @@ namespace QUIZLIVE.client.Forms
 
                 if (ketQua == null || !ketQua.Success)
                 {
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
                     lblStatus.Text =
                         ketQua?.Message ?? "Không thể gửi đáp án.";
 
                     return;
                 }
 
+                _answerRevealed = true;
+                string correctOpt = (ketQua.CorrectOption ?? "").Trim().ToUpperInvariant();
+                if (ketQua.IsCorrect && string.IsNullOrEmpty(correctOpt))
+                    correctOpt = selectedOption;
+
+                ApplyAnswerResultColors(selectedOption, ketQua.IsCorrect, correctOpt);
+
                 if (ketQua.IsCorrect)
                 {
                     SoundEffectService.PlayAnswerCorrect();
+                    lblStatus.ForeColor = Color.FromArgb(24, 118, 18);
                     lblStatus.Text =
-                        $"Chính xác! +{ketQua.PointsAwarded} điểm. " +
-                        $"Tổng điểm: {ketQua.TotalScore}";
+                        $"Chính xác! +{ketQua.PointsAwarded:N0} điểm  •  " +
+                        $"Tổng điểm: {ketQua.TotalScore:N0}";
                 }
                 else
                 {
                     SoundEffectService.PlayAnswerWrong();
-                    lblStatus.Text =
-                        $"Chưa chính xác. +0 điểm. " +
-                        $"Tổng điểm: {ketQua.TotalScore}";
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
+                    lblStatus.Text = string.IsNullOrEmpty(correctOpt)
+                        ? $"Chưa chính xác! +0 điểm  •  Tổng điểm: {ketQua.TotalScore:N0}"
+                        : $"Chưa chính xác! Đáp án đúng là {correctOpt}  •  Tổng điểm: {ketQua.TotalScore:N0}";
                 }
             }
             catch (Exception ex)
             {
+                lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
                 lblStatus.Text = "Lỗi gửi đáp án: " + ex.Message;
             }
         }
@@ -462,11 +709,21 @@ namespace QUIZLIVE.client.Forms
             UpdateTimeBar(0.0);
             pnlTimeBarFill.BackColor = Color.FromArgb(103, 106, 115);
 
+            if (_answerRevealed)
+            {
+                lblTimerCaption.Text = "CHỜ CÂU TIẾP";
+                lblTimerCaption.ForeColor = Color.FromArgb(70, 23, 143);
+                return;
+            }
+
             foreach (Button answerButton in _answerButtons)
             {
-                answerButton.Enabled = false;
-                answerButton.BackColor = Color.FromArgb(103, 106, 115);
-                answerButton.Cursor = Cursors.Default;
+                LockButtonVisual(
+                    answerButton,
+                    Color.FromArgb(196, 193, 208),
+                    Color.FromArgb(92, 86, 108),
+                    0,
+                    Color.Empty);
             }
 
             lblTimerCaption.Text = "HẾT THỜI GIAN";
@@ -482,6 +739,15 @@ namespace QUIZLIVE.client.Forms
 
             if (_networkService != null)
                 _networkService.MessageReceived -= NetworkService_MessageReceived;
+
+            lblQuestion.Font = Font;
+            foreach (Button btn in _answerButtons)
+                btn.Font = Font;
+
+            foreach (Font f in _questionFonts)
+                f.Dispose();
+            foreach (Font f in _answerFonts)
+                f.Dispose();
 
             base.OnFormClosed(e);
         }

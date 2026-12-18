@@ -219,6 +219,7 @@ namespace QUIZLIVE.server
                                 IsCorrect = ketQua.IsCorrect,
                                 PointsAwarded = ketQua.PointsAwarded,
                                 TotalScore = ketQua.TotalScore,
+                                CorrectOption = ketQua.CorrectOption,
                                 Message = ketQua.Message
                             };
 

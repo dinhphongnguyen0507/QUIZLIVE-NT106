@@ -1,4 +1,4 @@
-﻿namespace QUIZLIVE.shared.Messages
+namespace QUIZLIVE.shared.Messages
 {
     public class SubmitAnswerResponse
     {
@@ -9,6 +9,8 @@
         public int PointsAwarded { get; set; }
 
         public int TotalScore { get; set; }
+
+        public string CorrectOption { get; set; } = "";
 
         public string Message { get; set; } = "";
     }

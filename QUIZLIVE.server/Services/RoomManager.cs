@@ -526,7 +526,8 @@ namespace QUIZLIVE.server.Services
                     isCorrect,
                     points,
                     player.TotalScore,
-                    isCorrect ? "Chính xác!" : "Chưa chính xác.");
+                    isCorrect ? "Chính xác!" : "Chưa chính xác.",
+                    correctOption);
             }
 
         }
@@ -655,7 +656,8 @@ namespace QUIZLIVE.server.Services
     bool IsCorrect,
     int PointsAwarded,
     int TotalScore,
-    string Message);
+    string Message,
+    string CorrectOption = "");
     public sealed record GameStartedNotification(int RoomId,List<ClientConnection> PlayerConnections);
     public sealed record QuestionBroadcastNotification(
         int RoomId,
