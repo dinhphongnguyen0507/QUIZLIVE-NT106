@@ -53,6 +53,7 @@ namespace QUIZLIVE.client.Forms
             BtnXoa = new Button();
             bangQuestionListView = new DataGridView();
             pnlFooter = new Panel();
+            BtnImportCSV = new Button();
             BtnHoanThanh = new Button();
             layoutRoot.SuspendLayout();
             pnlHeader.SuspendLayout();
@@ -507,6 +508,7 @@ namespace QUIZLIVE.client.Forms
             // 
             // pnlFooter
             // 
+            pnlFooter.Controls.Add(BtnImportCSV);
             pnlFooter.Controls.Add(BtnHoanThanh);
             pnlFooter.Dock = DockStyle.Fill;
             pnlFooter.Location = new Point(16, 626);
@@ -515,6 +517,23 @@ namespace QUIZLIVE.client.Forms
             pnlFooter.Padding = new Padding(0, 4, 0, 0);
             pnlFooter.Size = new Size(948, 58);
             pnlFooter.TabIndex = 14;
+            // 
+            // BtnImportCSV
+            // 
+            BtnImportCSV.BackColor = Color.FromArgb(70, 23, 143);
+            BtnImportCSV.Cursor = Cursors.Hand;
+            BtnImportCSV.Dock = DockStyle.Left;
+            BtnImportCSV.FlatAppearance.BorderSize = 0;
+            BtnImportCSV.FlatStyle = FlatStyle.Flat;
+            BtnImportCSV.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            BtnImportCSV.ForeColor = Color.White;
+            BtnImportCSV.Location = new Point(0, 4);
+            BtnImportCSV.Name = "BtnImportCSV";
+            BtnImportCSV.Size = new Size(190, 54);
+            BtnImportCSV.TabIndex = 15;
+            BtnImportCSV.Text = "Import CSV";
+            BtnImportCSV.UseVisualStyleBackColor = false;
+            BtnImportCSV.Click += BtnImportCSV_Click;
             // 
             // BtnHoanThanh
             // 
@@ -529,7 +548,7 @@ namespace QUIZLIVE.client.Forms
             BtnHoanThanh.Name = "BtnHoanThanh";
             BtnHoanThanh.Size = new Size(216, 54);
             BtnHoanThanh.TabIndex = 14;
-            BtnHoanThanh.Text = "Lưu & Hoàn thành";
+            BtnHoanThanh.Text = "Lưu && Hoàn thành";
             BtnHoanThanh.UseVisualStyleBackColor = false;
             BtnHoanThanh.Click += BtnHoanThanh_Click;
             // 
@@ -592,6 +611,7 @@ namespace QUIZLIVE.client.Forms
         private Label lblDapAn;
         private TextBox txtDapAn;
         private Button BtnAdd;
+        private Button BtnImportCSV;
         private Button BtnHoanThanh;
         private DataGridView bangQuestionListView;
         private Button BtnSua;

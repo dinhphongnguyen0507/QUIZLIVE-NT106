@@ -1,0 +1,11 @@
+CauHoi,OptionA,OptionB,OptionC,OptionD,DapAn,TimeLimit
+TCP là giao thức thuộc tầng nào trong mô hình OSI?,Tầng Vật lý,Tầng Mạng,Tầng Giao vận,Tầng Ứng dụng,C,10
+Địa chỉ IPv4 có độ dài bao nhiêu bit?,16 bit,32 bit,64 bit,128 bit,B,10
+"Giao thức nào đảm bảo truyền dữ liệu tin cậy, đúng thứ tự?",UDP,ICMP,TCP,ARP,C,10
+Cổng (Port) mặc định của HTTPS là bao nhiêu?,80,21,22,443,D,10
+Lệnh nào thường dùng để kiểm tra kết nối mạng tới một máy chủ?,ping,mkdir,format,chmod,A,10
+"DNS dùng để làm gì trong mạng máy tính?",Mã hóa mật khẩu,"Phân giải tên miền thành địa chỉ IP",Nén dữ liệu,Cấp phát địa chỉ MAC,B,15
+"Thiết bị nào hoạt động chủ yếu ở tầng Mạng (Layer 3), định tuyến gói tin?",Hub,Repeater,Router,Bridge,C,10
+"Chuỗi ""Hello, TCP"" gửi qua NetworkStream cần bảng mã nào để hỗ trợ tiếng Việt có dấu?",ASCII,UTF-8,ISO-8859-1,Base32,B,15
+Trong lập trình Socket C# lớp nào dùng để lắng nghe kết nối TCP đến Server?,UdpClient,TcpListener,Ping,WebClient,B,10
+Giao thức UDP có đặc điểm chính nào sau đây?,"Kết nối bắt tay 3 bước, truyền chậm",Đảm bảo 100% không mất gói,"Không thiết lập kết nối trước, tốc độ nhanh",Chỉ chạy trên cổng 80,C,10
