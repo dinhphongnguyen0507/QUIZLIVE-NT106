@@ -8,8 +8,8 @@ namespace QUIZLIVE.client.Forms
 {
     public partial class FrmPlayerGame : Form
     {
-        private static readonly float[] QuestionFontSizes = { 21F, 19F, 17F, 15.5F, 14F, 12.5F, 11F, 9.5F };
-        private static readonly float[] AnswerFontSizes = { 18.5F, 16.5F, 15F, 13.5F, 12F, 10.5F };
+        private static readonly float[] QuestionFontSizes = { 24F, 22F, 20F, 18F, 16F, 14.5F, 13F, 11.5F, 10F };
+        private static readonly float[] AnswerFontSizes = { 20F, 18F, 16.5F, 15F, 13.5F, 12F, 10.5F };
         private static readonly Color CanvasBg = Color.FromArgb(244, 242, 248);
 
         private readonly int _roomId;
@@ -25,6 +25,7 @@ namespace QUIZLIVE.client.Forms
         // Khoa dong bo: cau hoi co the toi tu luong nhan TCP truoc khi form hien len
         private readonly object _sync = new();
         private bool _shown;
+        private bool _adjustingFonts;
         private QuestionMessage? _pendingQuestion;
 
         private int _currentQuestionId = -1;
@@ -69,7 +70,7 @@ namespace QUIZLIVE.client.Forms
             _answerFonts = Array.ConvertAll(AnswerFontSizes, s => new Font("Segoe UI", s, FontStyle.Bold));
 
             lblQuestion.SizeChanged += (s, e) => AdjustQuestionFont();
-            btnAnswerA.SizeChanged += (s, e) => AdjustAnswerFonts();
+            layoutAnswers.SizeChanged += (s, e) => AdjustAnswerFonts();
 
             string cleanName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
             _playerName = cleanName;
@@ -235,6 +236,7 @@ namespace QUIZLIVE.client.Forms
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            PerformLayout();
 
             QuestionMessage? question;
 
@@ -246,7 +248,26 @@ namespace QUIZLIVE.client.Forms
             }
 
             if (question != null)
+            {
                 ShowQuestionOnUi(question);
+            }
+            else
+            {
+                AdjustQuestionFont();
+                AdjustAnswerFonts();
+            }
+
+            if (IsHandleCreated && !IsDisposed)
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (!IsDisposed && !Disposing)
+                    {
+                        AdjustQuestionFont();
+                        AdjustAnswerFonts();
+                    }
+                }));
+            }
         }
 
         // Co the goi tu bat ky luong nao
@@ -357,60 +378,103 @@ namespace QUIZLIVE.client.Forms
 
         private void AdjustQuestionFont()
         {
-            if (IsDisposed || Disposing || _questionFonts.Length == 0)
+            if (IsDisposed || Disposing || !IsHandleCreated || !_shown || _adjustingFonts || _questionFonts.Length == 0)
                 return;
 
-            int availW = lblQuestion.ClientSize.Width - 8;
-            int availH = lblQuestion.ClientSize.Height - 4;
-            if (availW <= 20 || availH <= 16)
-                return;
-
-            string text = lblQuestion.Text ?? "";
-            Font chosen = _questionFonts[_questionFonts.Length - 1];
-
-            foreach (Font f in _questionFonts)
+            _adjustingFonts = true;
+            try
             {
-                Size measured = TextRenderer.MeasureText(
-                    text,
-                    f,
-                    new Size(availW, int.MaxValue),
-                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                layoutRoot.PerformLayout();
 
-                if (measured.Height <= availH)
+                int availW = lblQuestion.ClientSize.Width - lblQuestion.Padding.Horizontal - 8;
+                int availH = lblQuestion.ClientSize.Height - lblQuestion.Padding.Vertical - 6;
+                if (availW <= 40 || availH <= 20)
+                    return;
+
+                string text = lblQuestion.Text ?? "";
+                Font chosen = _questionFonts[_questionFonts.Length - 1];
+                const TextFormatFlags flags =
+                    TextFormatFlags.WordBreak |
+                    TextFormatFlags.TextBoxControl |
+                    TextFormatFlags.NoPrefix;
+
+                using (Graphics g = lblQuestion.CreateGraphics())
                 {
-                    chosen = f;
-                    break;
+                    foreach (Font f in _questionFonts)
+                    {
+                        Size measured = TextRenderer.MeasureText(
+                            g,
+                            text,
+                            f,
+                            new Size(availW, 10000),
+                            flags);
+
+                        if (measured.Height <= availH && measured.Width <= availW + 4)
+                        {
+                            chosen = f;
+                            break;
+                        }
+                    }
+                }
+
+                if (!ReferenceEquals(lblQuestion.Font, chosen))
+                {
+                    Size targetSize = lblQuestion.Size;
+                    layoutRoot.SuspendLayout();
+                    try
+                    {
+                        lblQuestion.Font = chosen;
+                        if (lblQuestion.Size != targetSize)
+                            lblQuestion.Size = targetSize;
+                    }
+                    finally
+                    {
+                        layoutRoot.ResumeLayout(true);
+                    }
                 }
             }
-
-            if (!ReferenceEquals(lblQuestion.Font, chosen))
-                lblQuestion.Font = chosen;
+            finally
+            {
+                _adjustingFonts = false;
+            }
         }
 
         private void AdjustAnswerFonts()
         {
-            if (IsDisposed || Disposing || _answerFonts.Length == 0)
+            if (IsDisposed || Disposing || !IsHandleCreated || !_shown || _adjustingFonts || _answerFonts.Length == 0)
                 return;
 
+            foreach (Button btn in _answerButtons)
+            {
+                int w = btn.ClientSize.Width - btn.Padding.Horizontal - 12;
+                int h = btn.ClientSize.Height - btn.Padding.Vertical - 8;
+                if (w <= 40 || h <= 20)
+                    return;
+            }
+
             Font chosen = _answerFonts[_answerFonts.Length - 1];
+            const TextFormatFlags flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
 
             foreach (Font f in _answerFonts)
             {
                 bool allFit = true;
                 foreach (Button btn in _answerButtons)
                 {
-                    int availW = btn.ClientSize.Width - btn.Padding.Horizontal - 8;
-                    int availH = btn.ClientSize.Height - btn.Padding.Vertical - 4;
-                    if (availW <= 20 || availH <= 16)
-                        continue;
+                    int availW = btn.ClientSize.Width - btn.Padding.Horizontal - 12;
+                    int availH = btn.ClientSize.Height - btn.Padding.Vertical - 8;
 
-                    Size measured = TextRenderer.MeasureText(
-                        btn.Text ?? "",
-                        f,
-                        new Size(availW, int.MaxValue),
-                        TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                    Size measured;
+                    using (Graphics g = btn.CreateGraphics())
+                    {
+                        measured = TextRenderer.MeasureText(
+                            g,
+                            btn.Text ?? "",
+                            f,
+                            new Size(availW, 10000),
+                            flags);
+                    }
 
-                    if (measured.Height > availH)
+                    if (measured.Height > availH || measured.Width > availW + 4)
                     {
                         allFit = false;
                         break;
@@ -424,10 +488,18 @@ namespace QUIZLIVE.client.Forms
                 }
             }
 
-            foreach (Button btn in _answerButtons)
+            _adjustingFonts = true;
+            try
             {
-                if (!ReferenceEquals(btn.Font, chosen))
-                    btn.Font = chosen;
+                foreach (Button btn in _answerButtons)
+                {
+                    if (!ReferenceEquals(btn.Font, chosen))
+                        btn.Font = chosen;
+                }
+            }
+            finally
+            {
+                _adjustingFonts = false;
             }
         }
 

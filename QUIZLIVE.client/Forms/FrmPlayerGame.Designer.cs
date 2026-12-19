@@ -26,7 +26,6 @@ namespace QUIZLIVE.client.Forms
             lblQuestionNumber = new Label();
             lblPlayerInfo = new Label();
             btnSoundToggle = new Button();
-            pnlQuestionCard = new Panel();
             lblQuestion = new Label();
             layoutCenter = new TableLayoutPanel();
             layoutTimer = new TableLayoutPanel();
@@ -44,7 +43,6 @@ namespace QUIZLIVE.client.Forms
             questionTimer = new System.Windows.Forms.Timer(components);
             layoutRoot.SuspendLayout();
             layoutHeader.SuspendLayout();
-            pnlQuestionCard.SuspendLayout();
             layoutCenter.SuspendLayout();
             layoutTimer.SuspendLayout();
             pnlStatusCard.SuspendLayout();
@@ -63,9 +61,9 @@ namespace QUIZLIVE.client.Forms
             layoutRoot.Padding = new Padding(14, 12, 14, 12);
             layoutRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             layoutRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
-            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 38F));
+            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 40F));
             layoutRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
-            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 62F));
+            layoutRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 60F));
             layoutRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 
             // layoutHeader
@@ -132,25 +130,19 @@ namespace QUIZLIVE.client.Forms
             layoutHeader.Controls.Add(lblPlayerInfo, 2, 0);
             layoutHeader.Controls.Add(btnSoundToggle, 3, 0);
 
-            // pnlQuestionCard
-            pnlQuestionCard.Name = "pnlQuestionCard";
-            pnlQuestionCard.Dock = DockStyle.Fill;
-            pnlQuestionCard.Margin = new Padding(0, 8, 0, 6);
-            pnlQuestionCard.BackColor = Color.White;
-            pnlQuestionCard.Padding = new Padding(20, 10, 20, 10);
-
             // lblQuestion
             lblQuestion.Name = "lblQuestion";
+            lblQuestion.AutoSize = false;
             lblQuestion.Dock = DockStyle.Fill;
-            lblQuestion.Margin = new Padding(0);
-            lblQuestion.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
+            lblQuestion.Margin = new Padding(0, 8, 0, 6);
+            lblQuestion.Padding = new Padding(24, 12, 24, 12);
+            lblQuestion.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
             lblQuestion.ForeColor = Color.FromArgb(35, 27, 49);
+            lblQuestion.BackColor = Color.White;
             lblQuestion.Text = "Đang chờ câu hỏi từ Server...";
             lblQuestion.TextAlign = ContentAlignment.MiddleCenter;
             lblQuestion.AutoEllipsis = false;
-            lblQuestion.BackColor = Color.White;
-            lblQuestion.Padding = new Padding(0);
-            pnlQuestionCard.Controls.Add(lblQuestion);
+            lblQuestion.UseMnemonic = false;
 
             // layoutCenter
             layoutCenter.Name = "layoutCenter";
@@ -180,7 +172,7 @@ namespace QUIZLIVE.client.Forms
             lblTimer.Name = "lblTimer";
             lblTimer.Dock = DockStyle.Fill;
             lblTimer.Margin = new Padding(8, 0, 8, 2);
-            lblTimer.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
+            lblTimer.Font = new Font("Segoe UI", 26F, FontStyle.Bold);
             lblTimer.ForeColor = Color.White;
             lblTimer.Text = "--";
             lblTimer.TextAlign = ContentAlignment.MiddleCenter;
@@ -207,12 +199,14 @@ namespace QUIZLIVE.client.Forms
 
             // lblStatus
             lblStatus.Name = "lblStatus";
+            lblStatus.AutoSize = false;
             lblStatus.Dock = DockStyle.Fill;
-            lblStatus.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+            lblStatus.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
             lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
             lblStatus.Text = "Đang kết nối phiên chơi, vui lòng chờ câu hỏi đầu tiên...";
             lblStatus.TextAlign = ContentAlignment.MiddleCenter;
             lblStatus.AutoEllipsis = false;
+            lblStatus.UseMnemonic = false;
             pnlStatusCard.Controls.Add(lblStatus);
 
             layoutCenter.Controls.Add(layoutTimer, 0, 0);
@@ -237,10 +231,11 @@ namespace QUIZLIVE.client.Forms
             btnAnswerA.Margin = new Padding(4);
             btnAnswerA.BackColor = Color.FromArgb(226, 27, 60);
             btnAnswerA.ForeColor = Color.White;
-            btnAnswerA.Font = new Font("Segoe UI", 18.5F, FontStyle.Bold);
+            btnAnswerA.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
             btnAnswerA.FlatStyle = FlatStyle.Flat;
             btnAnswerA.FlatAppearance.BorderSize = 0;
             btnAnswerA.UseVisualStyleBackColor = false;
+            btnAnswerA.UseMnemonic = false;
             btnAnswerA.Text = "▲   ...";
             btnAnswerA.TextAlign = ContentAlignment.MiddleLeft;
             btnAnswerA.Padding = new Padding(18, 6, 14, 6);
@@ -255,10 +250,11 @@ namespace QUIZLIVE.client.Forms
             btnAnswerB.Margin = new Padding(4);
             btnAnswerB.BackColor = Color.FromArgb(19, 104, 206);
             btnAnswerB.ForeColor = Color.White;
-            btnAnswerB.Font = new Font("Segoe UI", 18.5F, FontStyle.Bold);
+            btnAnswerB.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
             btnAnswerB.FlatStyle = FlatStyle.Flat;
             btnAnswerB.FlatAppearance.BorderSize = 0;
             btnAnswerB.UseVisualStyleBackColor = false;
+            btnAnswerB.UseMnemonic = false;
             btnAnswerB.Text = "◆   ...";
             btnAnswerB.TextAlign = ContentAlignment.MiddleLeft;
             btnAnswerB.Padding = new Padding(18, 6, 14, 6);
@@ -273,10 +269,11 @@ namespace QUIZLIVE.client.Forms
             btnAnswerC.Margin = new Padding(4);
             btnAnswerC.BackColor = Color.FromArgb(211, 153, 0);
             btnAnswerC.ForeColor = Color.White;
-            btnAnswerC.Font = new Font("Segoe UI", 18.5F, FontStyle.Bold);
+            btnAnswerC.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
             btnAnswerC.FlatStyle = FlatStyle.Flat;
             btnAnswerC.FlatAppearance.BorderSize = 0;
             btnAnswerC.UseVisualStyleBackColor = false;
+            btnAnswerC.UseMnemonic = false;
             btnAnswerC.Text = "●   ...";
             btnAnswerC.TextAlign = ContentAlignment.MiddleLeft;
             btnAnswerC.Padding = new Padding(18, 6, 14, 6);
@@ -291,10 +288,11 @@ namespace QUIZLIVE.client.Forms
             btnAnswerD.Margin = new Padding(4);
             btnAnswerD.BackColor = Color.FromArgb(38, 135, 14);
             btnAnswerD.ForeColor = Color.White;
-            btnAnswerD.Font = new Font("Segoe UI", 18.5F, FontStyle.Bold);
+            btnAnswerD.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
             btnAnswerD.FlatStyle = FlatStyle.Flat;
             btnAnswerD.FlatAppearance.BorderSize = 0;
             btnAnswerD.UseVisualStyleBackColor = false;
+            btnAnswerD.UseMnemonic = false;
             btnAnswerD.Text = "■   ...";
             btnAnswerD.TextAlign = ContentAlignment.MiddleLeft;
             btnAnswerD.Padding = new Padding(18, 6, 14, 6);
@@ -322,7 +320,7 @@ namespace QUIZLIVE.client.Forms
             questionTimer.Tick += questionTimer_Tick;
 
             layoutRoot.Controls.Add(layoutHeader, 0, 0);
-            layoutRoot.Controls.Add(pnlQuestionCard, 0, 1);
+            layoutRoot.Controls.Add(lblQuestion, 0, 1);
             layoutRoot.Controls.Add(layoutCenter, 0, 2);
             layoutRoot.Controls.Add(layoutAnswers, 0, 3);
             layoutRoot.Controls.Add(pnlTimeBarTrack, 0, 4);
@@ -344,7 +342,6 @@ namespace QUIZLIVE.client.Forms
             pnlStatusCard.ResumeLayout(false);
             layoutTimer.ResumeLayout(false);
             layoutCenter.ResumeLayout(false);
-            pnlQuestionCard.ResumeLayout(false);
             layoutHeader.ResumeLayout(false);
             layoutRoot.ResumeLayout(false);
             ResumeLayout(false);
@@ -357,7 +354,6 @@ namespace QUIZLIVE.client.Forms
         private Label lblQuestionNumber;
         private Label lblPlayerInfo;
         private Button btnSoundToggle;
-        private Panel pnlQuestionCard;
         private Label lblQuestion;
         private TableLayoutPanel layoutCenter;
         private TableLayoutPanel layoutTimer;
