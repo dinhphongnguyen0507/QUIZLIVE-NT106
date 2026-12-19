@@ -178,6 +178,18 @@ namespace QUIZLIVE.server.Repositories
 
         }
 
+        public int GetQuestionCount(int quizSetId)
+        {
+            const string sql = @"SELECT COUNT(*) FROM dbo.Question WHERE QuizSetId = @QuizSetId;";
+
+            using SqlConnection connection = DatabaseConnection.GetConnection();
+            using SqlCommand command = new SqlCommand(sql, connection);
+            command.Parameters.Add("@QuizSetId", SqlDbType.Int).Value = quizSetId;
+
+            connection.Open();
+            return Convert.ToInt32(command.ExecuteScalar());
+        }
+
         public List<QuestionMessage> GetQuestionsForRoom(
             int quizSetId,
             int roomId,

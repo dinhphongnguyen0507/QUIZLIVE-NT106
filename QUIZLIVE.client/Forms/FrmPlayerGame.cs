@@ -40,8 +40,22 @@ namespace QUIZLIVE.client.Forms
         private bool _answerRevealed;
         private string? _selectedOption;
 
+        private bool _mysteryBoxEnabled;
+        private bool _mysteryPlanInitialized;
+        private readonly string[] _mysterySlots =
+        {
+            PowerUpTypes.FiftyFifty,
+            PowerUpTypes.DoublePoints,
+            PowerUpTypes.RandomBonus,
+            PowerUpTypes.RandomPenalty
+        };
+        private readonly HashSet<int> _mysteryTriggerQuestions = new();
+        private readonly HashSet<string> _eliminatedOptions = new(StringComparer.OrdinalIgnoreCase);
+        private bool _doublePointsActiveForQuestion;
+        private FrmMysteryBox? _activeMysteryBox;
+
         public FrmPlayerGame()
-            : this("Player", "------", 0, null, null)
+            : this("Player", "------", 0, null, null, false)
         {
         }
 
@@ -50,13 +64,15 @@ namespace QUIZLIVE.client.Forms
             string roomCode,
             int roomId,
             ClientNetworkService? networkService = null,
-            QuestionMessage? initialQuestion = null)
+            QuestionMessage? initialQuestion = null,
+            bool enableMysteryBox = false)
         {
             InitializeComponent();
 
             _roomId = roomId;
             _networkService = networkService;
             _pendingQuestion = initialQuestion;
+            _mysteryBoxEnabled = enableMysteryBox || (initialQuestion?.EnableMysteryBox ?? false);
 
             _answerButtons = new[] { btnAnswerA, btnAnswerB, btnAnswerC, btnAnswerD };
             _answerColors = new[]
@@ -182,6 +198,7 @@ namespace QUIZLIVE.client.Forms
                 return;
 
             _resultsShown = true;
+            _activeMysteryBox?.ForceClose();
             questionTimer.Stop();
             _timeUp = true;
 
@@ -205,6 +222,7 @@ namespace QUIZLIVE.client.Forms
         }
         private void ShowGameFinished()
         {
+            _activeMysteryBox?.ForceClose();
             questionTimer.Stop();
 
             _timeUp = true;
@@ -317,6 +335,12 @@ namespace QUIZLIVE.client.Forms
             _currentQuestionId = question.QuestionId;
             _currentQuestion = question;
 
+            _activeMysteryBox?.ForceClose();
+            _eliminatedOptions.Clear();
+            _doublePointsActiveForQuestion = false;
+            _mysteryBoxEnabled |= question.EnableMysteryBox;
+            InitializeMysteryPlanIfNeeded(question.TotalQuestions);
+
             questionTimer.Stop();
 
             int totalSeconds = question.TimeLimitSeconds > 0 ? question.TimeLimitSeconds : 10;
@@ -374,6 +398,179 @@ namespace QUIZLIVE.client.Forms
             AdjustAnswerFonts();
             UpdateTimeBar(1.0);
             questionTimer.Start();
+
+            if (_mysteryBoxEnabled &&
+                _mysteryTriggerQuestions.Contains(question.QuestionIndex) &&
+                _networkService != null)
+            {
+                ScheduleMysteryBoxPopup(question.QuestionId);
+            }
+        }
+
+        private void InitializeMysteryPlanIfNeeded(int totalQuestions)
+        {
+            if (!_mysteryBoxEnabled || _mysteryPlanInitialized || totalQuestions < 10)
+                return;
+
+            _mysteryPlanInitialized = true;
+
+            int triggerCount = Math.Max(2, totalQuestions / 5);
+            _mysteryTriggerQuestions.Clear();
+
+            for (int seg = 0; seg < triggerCount; seg++)
+            {
+                int start = (seg * totalQuestions) / triggerCount + 1;
+                int end = ((seg + 1) * totalQuestions) / triggerCount;
+                if (end < start)
+                    end = start;
+                _mysteryTriggerQuestions.Add(Random.Shared.Next(start, end + 1));
+            }
+        }
+
+        private async void ScheduleMysteryBoxPopup(int questionId)
+        {
+            try
+            {
+                await System.Threading.Tasks.Task.Delay(200);
+            }
+            catch
+            {
+                return;
+            }
+
+            if (IsDisposed || Disposing || !IsHandleCreated)
+                return;
+
+            BeginInvoke(new Action(() => OpenMysteryBoxDialog(questionId)));
+        }
+
+        private void OpenMysteryBoxDialog(int questionId)
+        {
+            if (IsDisposed ||
+                Disposing ||
+                _resultsShown ||
+                _timeUp ||
+                _selectedOption != null ||
+                _currentQuestionId != questionId ||
+                _networkService == null ||
+                _activeMysteryBox != null)
+            {
+                return;
+            }
+
+            if ((_questionEndUtc - DateTime.UtcNow).TotalSeconds <= 1.5)
+                return;
+
+            for (int i = _mysterySlots.Length - 1; i > 0; i--)
+            {
+                int j = Random.Shared.Next(i + 1);
+                (_mysterySlots[i], _mysterySlots[j]) = (_mysterySlots[j], _mysterySlots[i]);
+            }
+
+            using FrmMysteryBox box = new FrmMysteryBox(
+                _mysterySlots,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                _questionEndUtc,
+                powerUpType => SendUsePowerUpAsync(questionId, powerUpType));
+
+            _activeMysteryBox = box;
+            try
+            {
+                box.ShowDialog(this);
+            }
+            finally
+            {
+                _activeMysteryBox = null;
+            }
+
+            if (IsDisposed || Disposing)
+                return;
+
+            UsePowerUpResponse? result = box.OpenedResult;
+            if (result != null && result.Success && _currentQuestionId == questionId)
+            {
+                ApplyPowerUpEffect(result);
+            }
+        }
+
+        private async System.Threading.Tasks.Task<UsePowerUpResponse?> SendUsePowerUpAsync(
+            int questionId,
+            string powerUpType)
+        {
+            if (_networkService == null)
+                return new UsePowerUpResponse
+                {
+                    Success = false,
+                    PowerUpType = powerUpType,
+                    Message = "Không có kết nối tới Server."
+                };
+
+            var request = new NetworkMessage
+            {
+                Type = MessageTypes.UsePowerUpRequest,
+                Data = ProtocolJson.ToElement(new UsePowerUpRequest
+                {
+                    RoomId = _roomId,
+                    QuestionId = questionId,
+                    PowerUpType = powerUpType
+                })
+            };
+
+            NetworkMessage response = await _networkService.SendRequestAsync(
+                request,
+                MessageTypes.UsePowerUpResponse);
+
+            return ProtocolJson.ReadData<UsePowerUpResponse>(response.Data);
+        }
+
+        private void ApplyPowerUpEffect(UsePowerUpResponse result)
+        {
+            string type = (result.PowerUpType ?? "").Trim().ToUpperInvariant();
+
+            switch (type)
+            {
+                case PowerUpTypes.FiftyFifty:
+                    foreach (string opt in result.EliminatedOptions)
+                        _eliminatedOptions.Add(opt.Trim().ToUpperInvariant());
+
+                    for (int i = 0; i < _answerButtons.Length; i++)
+                    {
+                        Button btn = _answerButtons[i];
+                        string tag = btn.Tag?.ToString() ?? "";
+                        if (_eliminatedOptions.Contains(tag))
+                        {
+                            LockButtonVisual(
+                                btn,
+                                FadeColor(_answerColors[i], 0.80),
+                                Color.FromArgb(140, 134, 156),
+                                0,
+                                Color.Empty);
+                            btn.Enabled = false;
+                            btn.Text = $"{_symbols[i]}   (Đã loại)";
+                        }
+                    }
+
+                    AdjustAnswerFonts();
+                    lblStatus.ForeColor = Color.FromArgb(19, 104, 206);
+                    lblStatus.Text = "50:50 đã loại 2 đáp án sai! Hãy chọn đáp án còn lại.";
+                    break;
+
+                case PowerUpTypes.DoublePoints:
+                    _doublePointsActiveForQuestion = true;
+                    lblStatus.ForeColor = Color.FromArgb(184, 115, 0);
+                    lblStatus.Text = "ĐANG BẬT x2 ĐIỂM cho câu này! Hãy chọn đáp án của bạn.";
+                    break;
+
+                case PowerUpTypes.RandomBonus:
+                    lblStatus.ForeColor = Color.FromArgb(24, 118, 18);
+                    lblStatus.Text = $"Hộp quà: +{result.ScoreDelta:N0} điểm!  •  Tổng điểm: {result.TotalScore:N0} — Hãy chọn đáp án";
+                    break;
+
+                case PowerUpTypes.RandomPenalty:
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
+                    lblStatus.Text = $"{result.Message}  •  Tổng điểm: {result.TotalScore:N0} — Hãy chọn đáp án";
+                    break;
+            }
         }
 
         private void AdjustQuestionFont()
@@ -625,6 +822,9 @@ namespace QUIZLIVE.client.Forms
             }
 
             string selectedOption = button.Tag?.ToString() ?? "";
+            if (_eliminatedOptions.Contains(selectedOption))
+                return;
+
             _selectedOption = selectedOption;
 
             for (int i = 0; i < _answerButtons.Length; i++)
@@ -702,8 +902,11 @@ namespace QUIZLIVE.client.Forms
                 {
                     SoundEffectService.PlayAnswerCorrect();
                     lblStatus.ForeColor = Color.FromArgb(24, 118, 18);
+                    string doubleTag = (ketQua.DoublePointsApplied || _doublePointsActiveForQuestion)
+                        ? " (x2 ĐIỂM)"
+                        : "";
                     lblStatus.Text =
-                        $"Chính xác! +{ketQua.PointsAwarded:N0} điểm  •  " +
+                        $"Chính xác!{doubleTag} +{ketQua.PointsAwarded:N0} điểm  •  " +
                         $"Tổng điểm: {ketQua.TotalScore:N0}";
                 }
                 else
@@ -775,6 +978,7 @@ namespace QUIZLIVE.client.Forms
                 return;
 
             _timeUp = true;
+            _activeMysteryBox?.ForceClose();
             questionTimer.Stop();
             if (_selectedOption == null)
                 SoundEffectService.PlayTimeUp();
@@ -806,6 +1010,7 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _activeMysteryBox?.ForceClose();
             SoundEffectService.MuteChanged -= UpdateSoundButtonUi;
             questionTimer.Stop();
 

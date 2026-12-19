@@ -50,6 +50,7 @@ namespace QUIZLIVE.client.Forms
         private System.Windows.Forms.ComboBox cboTimeLimit;
         private System.Windows.Forms.CheckBox chkShuffleQuestions;
         private System.Windows.Forms.Button btnLockRoom;
+        private System.Windows.Forms.Button btnMysteryBox;
         private System.Windows.Forms.Panel pnlSpacerWait1;
         private System.Windows.Forms.Panel pnlLanInfo;
         private System.Windows.Forms.Label lblLanCaption;
@@ -133,6 +134,7 @@ namespace QUIZLIVE.client.Forms
             cboTimeLimit = new ComboBox();
             chkShuffleQuestions = new CheckBox();
             btnLockRoom = new Button();
+            btnMysteryBox = new Button();
             pnlSpacerWait1 = new Panel();
             pnlLanInfo = new Panel();
             lblLanCaption = new Label();
@@ -639,11 +641,12 @@ namespace QUIZLIVE.client.Forms
             pnlQuickSettings.Controls.Add(cboTimeLimit);
             pnlQuickSettings.Controls.Add(chkShuffleQuestions);
             pnlQuickSettings.Controls.Add(btnLockRoom);
+            pnlQuickSettings.Controls.Add(btnMysteryBox);
             pnlQuickSettings.Dock = DockStyle.Top;
             pnlQuickSettings.Location = new Point(0, 0);
             pnlQuickSettings.Name = "pnlQuickSettings";
             pnlQuickSettings.Padding = new Padding(12);
-            pnlQuickSettings.Size = new Size(251, 184);
+            pnlQuickSettings.Size = new Size(251, 224);
             pnlQuickSettings.TabIndex = 0;
             // 
             // lblSettingsCaption
@@ -711,12 +714,29 @@ namespace QUIZLIVE.client.Forms
             btnLockRoom.Text = "Khóa phòng";
             btnLockRoom.UseVisualStyleBackColor = false;
             // 
+            // btnMysteryBox
+            // 
+            btnMysteryBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            btnMysteryBox.BackColor = Color.FromArgb(46, 46, 46);
+            btnMysteryBox.Cursor = Cursors.Hand;
+            btnMysteryBox.FlatAppearance.BorderColor = Color.FromArgb(179, 157, 219);
+            btnMysteryBox.FlatAppearance.BorderSize = 1;
+            btnMysteryBox.FlatStyle = FlatStyle.Flat;
+            btnMysteryBox.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnMysteryBox.ForeColor = Color.FromArgb(216, 200, 245);
+            btnMysteryBox.Location = new Point(12, 180);
+            btnMysteryBox.Name = "btnMysteryBox";
+            btnMysteryBox.Size = new Size(227, 34);
+            btnMysteryBox.TabIndex = 5;
+            btnMysteryBox.Text = "Hộp quà bí ẩn: TẮT";
+            btnMysteryBox.UseVisualStyleBackColor = false;
+            // 
             // pnlSpacerWait1
             // 
             pnlSpacerWait1.Dock = DockStyle.Top;
-            pnlSpacerWait1.Location = new Point(0, 144);
+            pnlSpacerWait1.Location = new Point(0, 224);
             pnlSpacerWait1.Name = "pnlSpacerWait1";
-            pnlSpacerWait1.Size = new Size(251, 10);
+            pnlSpacerWait1.Size = new Size(251, 8);
             pnlSpacerWait1.TabIndex = 1;
             // 
             // pnlLanInfo
@@ -727,8 +747,8 @@ namespace QUIZLIVE.client.Forms
             pnlLanInfo.Dock = DockStyle.Top;
             pnlLanInfo.Location = new Point(0, 154);
             pnlLanInfo.Name = "pnlLanInfo";
-            pnlLanInfo.Padding = new Padding(12, 10, 12, 10);
-            pnlLanInfo.Size = new Size(251, 74);
+            pnlLanInfo.Padding = new Padding(12, 8, 12, 8);
+            pnlLanInfo.Size = new Size(251, 68);
             pnlLanInfo.TabIndex = 2;
             // 
             // lblLanCaption
@@ -760,7 +780,7 @@ namespace QUIZLIVE.client.Forms
             pnlSpacerWait2.Dock = DockStyle.Top;
             pnlSpacerWait2.Location = new Point(0, 228);
             pnlSpacerWait2.Name = "pnlSpacerWait2";
-            pnlSpacerWait2.Size = new Size(251, 10);
+            pnlSpacerWait2.Size = new Size(251, 8);
             pnlSpacerWait2.TabIndex = 3;
             // 
             // pnlGuideBox

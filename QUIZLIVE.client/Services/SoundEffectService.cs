@@ -63,6 +63,14 @@ namespace QUIZLIVE.client.Services
             new ToneStep(293.66, 200, 0.34)
         });
 
+        private static readonly byte[] _mysteryGoodWav = BuildSequenceWav(new[]
+        {
+            new ToneStep(587.33, 70, 0.28),
+            new ToneStep(783.99, 70, 0.30),
+            new ToneStep(987.77, 70, 0.33),
+            new ToneStep(1174.66, 150, 0.36)
+        });
+
         private static readonly byte[] _victoryFanfareWav = BuildVictoryFanfareWav();
 
         public static bool IsMuted
@@ -94,6 +102,7 @@ namespace QUIZLIVE.client.Services
         public static void PlayAnswerWrong() => PlayWav(_answerWrongWav);
         public static void PlayVictoryFanfare() => PlayWav(_victoryFanfareWav);
         public static void PlayKicked() => PlayWav(_kickedWav);
+        public static void PlayMysteryRevealGood() => PlayWav(_mysteryGoodWav);
 
         private static void StopActiveSound()
         {

@@ -48,6 +48,8 @@ namespace QUIZLIVE.server.Services
             public required string PlayerName { get; set; }
             public int TotalScore { get; set; }
             public HashSet<int> AnsweredQuestionIds { get; } = new();
+            public HashSet<int> UsedPowerUpQuestionIds { get; } = new();
+            public int? DoublePointsQuestionId { get; set; }
         }
 
         private sealed class RoomSession
@@ -60,6 +62,7 @@ namespace QUIZLIVE.server.Services
 
             public int CurrentQuestionIndex { get; set; } = -1;
             public DateTime CurrentQuestionStartedUtc { get; set; }
+            public bool EnableMysteryBox { get; set; }
             public bool IsLocked { get; set; }
             public bool IsFinished { get; set; }
             public bool ResultsFinalized { get; set; }
@@ -354,15 +357,19 @@ namespace QUIZLIVE.server.Services
         public QuestionMessage? InitializeRoomQuestions(
     int roomId,
     List<QuestionMessage> questions,
-    Dictionary<int, string> correctOptions)
+    Dictionary<int, string> correctOptions,
+    bool enableMysteryBox = false)
         {
             lock (_lock)
             {
                 RoomSession room = GetOrCreateRoom(roomId);
 
                 room.Questions = new List<QuestionMessage>(questions);
+                foreach (QuestionMessage q in room.Questions)
+                    q.EnableMysteryBox = enableMysteryBox;
 
                 room.CorrectOptions = new Dictionary<int, string>(correctOptions);
+                room.EnableMysteryBox = enableMysteryBox;
 
                 room.CurrentQuestionIndex = room.Questions.Count > 0 ? 0 : -1;
 
@@ -374,11 +381,174 @@ namespace QUIZLIVE.server.Services
                 {
                     player.TotalScore = 0;
                     player.AnsweredQuestionIds.Clear();
+                    player.UsedPowerUpQuestionIds.Clear();
+                    player.DoublePointsQuestionId = null;
                 }
 
                 return room.CurrentQuestionIndex >= 0
                     ? room.Questions[room.CurrentQuestionIndex]
                     : null;
+            }
+        }
+
+        public PowerUpEvaluation UsePlayerPowerUp(
+            int roomId,
+            int questionId,
+            string powerUpType,
+            ClientConnection playerConnection)
+        {
+            string cleanType = (powerUpType ?? "").Trim().ToUpperInvariant();
+
+            lock (_lock)
+            {
+                if (!_playerRoomMap.TryGetValue(playerConnection, out int roomDangThamGia) ||
+                    roomDangThamGia != roomId)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Bạn không thuộc phòng này.", new List<string>(), 0, 0);
+                }
+
+                if (!_rooms.TryGetValue(roomId, out var room) || room.IsFinished)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Phòng đã kết thúc.", new List<string>(), 0, 0);
+                }
+
+                if (!room.EnableMysteryBox)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Host chưa bật chức năng Hộp quà bí ẩn cho phòng này.", new List<string>(), 0, 0);
+                }
+
+                if (room.CurrentQuestionIndex < 0 || room.CurrentQuestionIndex >= room.Questions.Count)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Không tìm thấy câu hỏi hiện tại.", new List<string>(), 0, 0);
+                }
+
+                QuestionMessage currentQuestion = room.Questions[room.CurrentQuestionIndex];
+                if (currentQuestion.QuestionId != questionId)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Câu hỏi đã thay đổi.", new List<string>(), 0, 0);
+                }
+
+                PlayerSession? player = room.Players.FirstOrDefault(
+                    p => ReferenceEquals(p.Connection, playerConnection));
+
+                if (player == null)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Không tìm thấy người chơi.", new List<string>(), 0, 0);
+                }
+
+                if (player.AnsweredQuestionIds.Contains(questionId))
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Bạn đã trả lời câu hỏi này rồi.", new List<string>(), 0, player.TotalScore);
+                }
+
+                int timeLimit = currentQuestion.TimeLimitSeconds;
+                double elapsedSeconds = (DateTime.UtcNow - room.CurrentQuestionStartedUtc).TotalSeconds;
+                if (timeLimit <= 0 || elapsedSeconds >= timeLimit)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Đã hết thời gian sử dụng hộp quà.", new List<string>(), 0, player.TotalScore);
+                }
+
+                if (cleanType != PowerUpTypes.FiftyFifty &&
+                    cleanType != PowerUpTypes.DoublePoints &&
+                    cleanType != PowerUpTypes.RandomBonus &&
+                    cleanType != PowerUpTypes.RandomPenalty)
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Loại hộp quà không hợp lệ.", new List<string>(), 0, player.TotalScore);
+                }
+
+                if (player.UsedPowerUpQuestionIds.Contains(questionId))
+                {
+                    return new PowerUpEvaluation(
+                        false, cleanType, "Bạn đã mở hộp quà ở câu hỏi này rồi.", new List<string>(), 0, player.TotalScore);
+                }
+
+                switch (cleanType)
+                {
+                    case PowerUpTypes.FiftyFifty:
+                        {
+                            if (!room.CorrectOptions.TryGetValue(questionId, out string? correctOption))
+                            {
+                                return new PowerUpEvaluation(
+                                    false, cleanType, "Không tìm thấy đáp án đúng.", new List<string>(), 0, player.TotalScore);
+                            }
+
+                            List<string> wrongOptions = new[] { "A", "B", "C", "D" }
+                                .Where(opt => !string.Equals(opt, correctOption, StringComparison.OrdinalIgnoreCase))
+                                .OrderBy(_ => Random.Shared.Next())
+                                .Take(2)
+                                .ToList();
+
+                            player.UsedPowerUpQuestionIds.Add(questionId);
+                            return new PowerUpEvaluation(
+                                true,
+                                cleanType,
+                                "50:50! Đã loại bỏ 2 đáp án sai.",
+                                wrongOptions,
+                                0,
+                                player.TotalScore);
+                        }
+
+                    case PowerUpTypes.DoublePoints:
+                        {
+                            player.UsedPowerUpQuestionIds.Add(questionId);
+                            player.DoublePointsQuestionId = questionId;
+                            return new PowerUpEvaluation(
+                                true,
+                                cleanType,
+                                "x2 Điểm! Trả lời đúng câu này sẽ được nhân đôi điểm.",
+                                new List<string>(),
+                                0,
+                                player.TotalScore);
+                        }
+
+                    case PowerUpTypes.RandomBonus:
+                        {
+                            player.UsedPowerUpQuestionIds.Add(questionId);
+                            int bonus = Random.Shared.Next(2, 11) * 50;
+                            player.TotalScore += bonus;
+                            return new PowerUpEvaluation(
+                                true,
+                                cleanType,
+                                $"May mắn! Cộng +{bonus:N0} điểm vào tổng điểm.",
+                                new List<string>(),
+                                bonus,
+                                player.TotalScore);
+                        }
+
+                    case PowerUpTypes.RandomPenalty:
+                        {
+                            player.UsedPowerUpQuestionIds.Add(questionId);
+                            int penalty = Random.Shared.Next(2, 7) * 50;
+                            int newScore = Math.Max(0, player.TotalScore - penalty);
+                            int actualDelta = newScore - player.TotalScore;
+                            player.TotalScore = newScore;
+
+                            string msg = actualDelta < 0
+                                ? $"Xui rồi! Bị trừ {Math.Abs(actualDelta):N0} điểm."
+                                : $"Ô trừ điểm (-{penalty:N0}đ), điểm hiện tại là 0 nên không bị âm.";
+
+                            return new PowerUpEvaluation(
+                                true,
+                                cleanType,
+                                msg,
+                                new List<string>(),
+                                actualDelta,
+                                player.TotalScore);
+                        }
+
+                    default:
+                        return new PowerUpEvaluation(
+                            false, cleanType, "Loại hộp quà không hợp lệ.", new List<string>(), 0, player.TotalScore);
+                }
             }
         }
 
@@ -508,6 +678,7 @@ namespace QUIZLIVE.server.Services
                 bool isCorrect = selectedOption == correctOption;
 
                 int points = 0;
+                bool doubleApplied = false;
 
                 if (isCorrect)
                 {
@@ -519,6 +690,16 @@ namespace QUIZLIVE.server.Services
                         MidpointRounding.AwayFromZero);
                 }
 
+                if (player.DoublePointsQuestionId == questionId)
+                {
+                    player.DoublePointsQuestionId = null;
+                    if (isCorrect)
+                    {
+                        points *= 2;
+                        doubleApplied = true;
+                    }
+                }
+
                 player.TotalScore += points;
 
                 return new AnswerEvaluation(
@@ -527,7 +708,8 @@ namespace QUIZLIVE.server.Services
                     points,
                     player.TotalScore,
                     isCorrect ? "Chính xác!" : "Chưa chính xác.",
-                    correctOption);
+                    correctOption,
+                    doubleApplied);
             }
 
         }
@@ -657,8 +839,16 @@ namespace QUIZLIVE.server.Services
     int PointsAwarded,
     int TotalScore,
     string Message,
-    string CorrectOption = "");
-    public sealed record GameStartedNotification(int RoomId,List<ClientConnection> PlayerConnections);
+    string CorrectOption = "",
+    bool DoublePointsApplied = false);
+    public sealed record PowerUpEvaluation(
+        bool Success,
+        string PowerUpType,
+        string Message,
+        List<string> EliminatedOptions,
+        int ScoreDelta,
+        int TotalScore);
+    public sealed record GameStartedNotification(int RoomId, List<ClientConnection> PlayerConnections, bool EnableMysteryBox = false);
     public sealed record QuestionBroadcastNotification(
         int RoomId,
         QuestionMessage Question,

@@ -13,5 +13,7 @@ namespace QUIZLIVE.shared.Messages
         public string CorrectOption { get; set; } = "";
 
         public string Message { get; set; } = "";
+
+        public bool DoublePointsApplied { get; set; }
     }
 }

@@ -18,12 +18,14 @@ namespace QUIZLIVE.client.Forms
         private readonly string _tenBoCauHoi = "";
         private int _quizSetId;
         private int _roomId;
+        private int _questionCount;
         private readonly ClientNetworkService? _networkService;
         private readonly List<string> _danhSachPlayer = new();
         private readonly System.Windows.Forms.Timer _liveTimer;
         private bool _hasLiveLeaderboard;
         private bool _leaderboardShown;
         private bool _isRoomLocked;
+        private bool _isMysteryBoxEnabled;
         private bool _isGameStarted;
         private int _liveCurrentQuestionIndex;
         private int _liveQuestionDurationMs = 10000;
@@ -64,6 +66,7 @@ namespace QUIZLIVE.client.Forms
             btnCopyPin.Click += BtnCopyPin_Click;
             btnStart.Click += BtnStart_Click;
             btnLockRoom.Click += BtnLockRoom_Click;
+            btnMysteryBox.Click += BtnMysteryBox_Click;
             btnSoundToggle.Click += (s, e) => SoundEffectService.ToggleMute();
             SoundEffectService.MuteChanged += UpdateSoundButtonUi;
             UpdateSoundButtonUi();
@@ -82,10 +85,12 @@ namespace QUIZLIVE.client.Forms
         public FrmHostWaitingRoom(
             BoCauHoiQuiz boCauHoi,
             ClientNetworkService? networkService,
-            int roomId) : this(boCauHoi)
+            int roomId,
+            int questionCount = 0) : this(boCauHoi)
         {
             _networkService = networkService;
             _roomId = roomId;
+            _questionCount = questionCount > 0 ? questionCount : (boCauHoi?.listCauHoi?.Count ?? 0);
 
             if (_networkService != null)
             {
@@ -203,12 +208,51 @@ namespace QUIZLIVE.client.Forms
         {
             _isGameStarted = true;
             btnLockRoom.Enabled = false;
+            btnMysteryBox.Enabled = false;
             pnlWaitingView.Visible = false;
             pnlLiveView.Visible = true;
             lblJoinTitle.Text = "TIẾN ĐỘ TRẬN ĐẤU";
             lblRoomStateBadge.Text = "● ĐANG THI ĐẤU";
             lblRoomStateBadge.ForeColor = Color.FromArgb(255, 92, 168);
             lblRoomStateBadge.BackColor = Color.FromArgb(54, 23, 41);
+        }
+
+        private void UpdateMysteryBoxUi()
+        {
+            if (_isMysteryBoxEnabled)
+            {
+                btnMysteryBox.Text = "Hộp quà bí ẩn: BẬT";
+                btnMysteryBox.BackColor = Color.FromArgb(106, 27, 154);
+                btnMysteryBox.ForeColor = Color.White;
+                btnMysteryBox.FlatAppearance.BorderColor = Color.FromArgb(255, 213, 79);
+            }
+            else
+            {
+                btnMysteryBox.Text = "Hộp quà bí ẩn: TẮT";
+                btnMysteryBox.BackColor = Color.FromArgb(46, 46, 46);
+                btnMysteryBox.ForeColor = Color.FromArgb(216, 200, 245);
+                btnMysteryBox.FlatAppearance.BorderColor = Color.FromArgb(179, 157, 219);
+            }
+        }
+
+        private void BtnMysteryBox_Click(object? sender, EventArgs e)
+        {
+            if (_isGameStarted)
+                return;
+
+            if (!_isMysteryBoxEnabled && _questionCount < 10)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Bộ đề hiện tại chỉ có {_questionCount} câu hỏi.\nCần từ 10 câu hỏi trở lên mới có thể bật chức năng Hộp quà bí ẩn!",
+                    "Không đủ câu hỏi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            _isMysteryBoxEnabled = !_isMysteryBoxEnabled;
+            UpdateMysteryBoxUi();
         }
 
         private void UpdateLockRoomUi()
@@ -734,7 +778,8 @@ namespace QUIZLIVE.client.Forms
                         {
                             RoomId = _roomId,
                             TimeLimitSeconds = selectedSeconds,
-                            ShuffleQuestions = chkShuffleQuestions.Checked
+                            ShuffleQuestions = chkShuffleQuestions.Checked,
+                            EnableMysteryBox = _isMysteryBoxEnabled
                         })
                 };
                 NetworkMessage response =
@@ -760,6 +805,7 @@ namespace QUIZLIVE.client.Forms
                 btnStart.Text = "ĐÃ BẮT ĐẦU";
                 cboTimeLimit.Enabled = false;
                 chkShuffleQuestions.Enabled = false;
+                btnMysteryBox.Enabled = false;
                 SwitchToLiveMode();
                 SoundEffectService.PlayGameStart();
             }

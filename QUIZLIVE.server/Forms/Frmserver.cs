@@ -220,7 +220,8 @@ namespace QUIZLIVE.server
                                 PointsAwarded = ketQua.PointsAwarded,
                                 TotalScore = ketQua.TotalScore,
                                 CorrectOption = ketQua.CorrectOption,
-                                Message = ketQua.Message
+                                Message = ketQua.Message,
+                                DoublePointsApplied = ketQua.DoublePointsApplied
                             };
 
                             if (ketQua.Success)
@@ -234,6 +235,59 @@ namespace QUIZLIVE.server
                                     $"Player tra loi cau {data.QuestionId}: " +
                                     $"{data.SelectedOption}, Diem +{ketQua.PointsAwarded}, " +
                                     $"Tong = {ketQua.TotalScore}");
+                            }
+
+                            break;
+                        }
+                    case MessageTypes.UsePowerUpRequest:
+                        {
+                            responseType = MessageTypes.UsePowerUpResponse;
+
+                            UsePowerUpRequest? data =
+                                ProtocolJson.ReadData<UsePowerUpRequest>(request.Data);
+
+                            if (data == null ||
+                                data.RoomId <= 0 ||
+                                data.QuestionId <= 0 ||
+                                string.IsNullOrWhiteSpace(data.PowerUpType))
+                            {
+                                result = new UsePowerUpResponse
+                                {
+                                    Success = false,
+                                    Message = "Dữ liệu hộp quà không hợp lệ."
+                                };
+                                break;
+                            }
+
+                            PowerUpEvaluation eval = roomManager.UsePlayerPowerUp(
+                                data.RoomId,
+                                data.QuestionId,
+                                data.PowerUpType,
+                                clientConn);
+
+                            result = new UsePowerUpResponse
+                            {
+                                Success = eval.Success,
+                                PowerUpType = eval.PowerUpType,
+                                Message = eval.Message,
+                                EliminatedOptions = eval.EliminatedOptions,
+                                ScoreDelta = eval.ScoreDelta,
+                                TotalScore = eval.TotalScore
+                            };
+
+                            if (eval.Success)
+                            {
+                                if (eval.ScoreDelta != 0)
+                                {
+                                    LeaderboardUpdateNotification? lbUpdate =
+                                        roomManager.GetHostLeaderboardUpdate(data.RoomId);
+                                    if (lbUpdate != null)
+                                        leaderboardNotifications.Add(lbUpdate);
+                                }
+
+                                WriteLog(
+                                    $"Player dung hop qua {eval.PowerUpType} o cau {data.QuestionId} " +
+                                    $"(RoomId = {data.RoomId}), Delta = {eval.ScoreDelta}, Tong = {eval.TotalScore}");
                             }
 
                             break;
@@ -318,6 +372,16 @@ namespace QUIZLIVE.server
 
                                 break;
                             }
+                            if (data.EnableMysteryBox && danhSachCauHoi.Count < 10)
+                            {
+                                result = new StartGameResponse
+                                {
+                                    Success = false,
+                                    Message = "Bộ câu hỏi phải có từ 10 câu trở lên để bật chức năng Hộp quà bí ẩn."
+                                };
+
+                                break;
+                            }
                             if (data.ShuffleQuestions && danhSachCauHoi.Count > 1)
                             {
                                 for (int i = danhSachCauHoi.Count - 1; i > 0; i--)
@@ -347,10 +411,12 @@ namespace QUIZLIVE.server
                             QuestionMessage? firstQuestion =
                                 roomManager.InitializeRoomQuestions(
                                     data.RoomId,
-                                    danhSachCauHoi, dapAnDung);
+                                    danhSachCauHoi,
+                                    dapAnDung,
+                                    data.EnableMysteryBox);
 
                             gameStartedNotifications.Add(
-                                new GameStartedNotification(data.RoomId, players)
+                                new GameStartedNotification(data.RoomId, players, data.EnableMysteryBox)
                             );
                             if (firstQuestion != null)
                             {
@@ -928,13 +994,16 @@ namespace QUIZLIVE.server
 
                             roomManager.RegisterHostRoom(roomId.Value, clientConn);
 
+                            int questionCount = quizSetRepository.GetQuestionCount(data.QuizSetId);
+
                             // 4. Tra ket qua ve Client
                             result = new CreateRoomResponse
                             {
                                 Success = true,
                                 Message = "Tao phong thanh cong.",
                                 RoomId = roomId.Value,
-                                Pin = pin
+                                Pin = pin,
+                                QuestionCount = questionCount
                             };
 
                             WriteLog(
@@ -1151,7 +1220,8 @@ namespace QUIZLIVE.server
                     Data = ProtocolJson.ToElement(
                         new GameStartedMessage
                         {
-                            RoomId = item.RoomId
+                            RoomId = item.RoomId,
+                            EnableMysteryBox = item.EnableMysteryBox
                         })
                 };
 

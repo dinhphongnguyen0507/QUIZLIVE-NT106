@@ -12,5 +12,6 @@ namespace QUIZLIVE.shared.Messages
         public string OptionC { get; set; } = "";
         public string OptionD { get; set; } = "";
         public int TimeLimitSeconds { get; set; }
+        public bool EnableMysteryBox { get; set; }
     }
 }

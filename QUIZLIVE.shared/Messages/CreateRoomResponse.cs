@@ -9,5 +9,7 @@ namespace QUIZLIVE.shared.Messages
         public int? RoomId { get; set; }
 
         public string? Pin { get; set; }
+
+        public int QuestionCount { get; set; }
     }
 }

@@ -355,7 +355,7 @@ namespace QUIZLIVE.client.Forms
                     maPin = ketQuaTaoPhong.Pin;
 
                     using (FrmHostWaitingRoom lobby =
-                        new FrmHostWaitingRoom(selectedRow, _networkService, roomId))
+                        new FrmHostWaitingRoom(selectedRow, _networkService, roomId, ketQuaTaoPhong.QuestionCount))
                     {
                         lobby.SetRoomPin(maPin);
                         lobby.ShowDialog(this);

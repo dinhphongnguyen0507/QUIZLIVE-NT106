@@ -19,6 +19,7 @@ namespace QUIZLIVE.client.Forms
         private FrmPlayerGame? _gameplayForm;
         private QuestionMessage? _pendingQuestion;
         private bool _gameStartedHandled;
+        private bool _enableMysteryBox;
         private readonly object _questionLock = new();
 
         public FrmLobby() : this("Player", "------")
@@ -105,6 +106,8 @@ namespace QUIZLIVE.client.Forms
                 if (data == null || data.RoomId != _roomId)
                     return;
 
+                _enableMysteryBox = data.EnableMysteryBox;
+
                 if (IsDisposed || Disposing)
                     return;
 
@@ -119,6 +122,9 @@ namespace QUIZLIVE.client.Forms
 
                 if (question == null || question.RoomId != _roomId)
                     return;
+
+                if (question.EnableMysteryBox)
+                    _enableMysteryBox = true;
 
                 FrmPlayerGame? activeGame;
                 lock (_questionLock)
@@ -195,7 +201,8 @@ namespace QUIZLIVE.client.Forms
                 _roomCode,
                 _roomId,
                 _networkService,
-                initialQuestion);
+                initialQuestion,
+                _enableMysteryBox);
 
             lock (_questionLock)
             {
