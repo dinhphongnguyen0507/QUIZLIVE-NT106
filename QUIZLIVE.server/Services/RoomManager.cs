@@ -48,7 +48,9 @@ namespace QUIZLIVE.server.Services
             public required string PlayerName { get; set; }
             public int TotalScore { get; set; }
             public HashSet<int> AnsweredQuestionIds { get; } = new();
-            public HashSet<int> UsedPowerUpQuestionIds { get; } = new();
+            public HashSet<int> UsedMysteryRounds { get; } = new();
+            public bool PendingFiftyFifty { get; set; }
+            public bool PendingDoublePoints { get; set; }
             public int? DoublePointsQuestionId { get; set; }
         }
 
@@ -63,6 +65,11 @@ namespace QUIZLIVE.server.Services
             public int CurrentQuestionIndex { get; set; } = -1;
             public DateTime CurrentQuestionStartedUtc { get; set; }
             public bool EnableMysteryBox { get; set; }
+            public HashSet<int> MysteryAfterQuestionIndices { get; } = new();
+            public bool IsMysteryRoundActive { get; set; }
+            public int CurrentMysteryRoundNumber { get; set; }
+            public DateTime MysteryRoundStartedUtc { get; set; }
+            public int MysteryRoundDurationSeconds { get; set; } = 10;
             public bool IsLocked { get; set; }
             public bool IsFinished { get; set; }
             public bool ResultsFinalized { get; set; }
@@ -370,6 +377,30 @@ namespace QUIZLIVE.server.Services
 
                 room.CorrectOptions = new Dictionary<int, string>(correctOptions);
                 room.EnableMysteryBox = enableMysteryBox;
+                room.IsMysteryRoundActive = false;
+                room.CurrentMysteryRoundNumber = 0;
+                room.MysteryAfterQuestionIndices.Clear();
+
+                if (enableMysteryBox && room.Questions.Count >= 10)
+                {
+                    int total = room.Questions.Count;
+                    int roundCount = Math.Max(2, total / 5);
+                    int minAfter = 2;
+                    int maxAfter = total - 1;
+                    int span = maxAfter - minAfter + 1;
+
+                    for (int seg = 0; seg < roundCount; seg++)
+                    {
+                        int start = minAfter + (seg * span) / roundCount;
+                        int end = minAfter + ((seg + 1) * span) / roundCount - 1;
+                        if (end < start)
+                            end = start;
+                        if (end > maxAfter)
+                            end = maxAfter;
+
+                        room.MysteryAfterQuestionIndices.Add(Random.Shared.Next(start, end + 1));
+                    }
+                }
 
                 room.CurrentQuestionIndex = room.Questions.Count > 0 ? 0 : -1;
 
@@ -381,7 +412,9 @@ namespace QUIZLIVE.server.Services
                 {
                     player.TotalScore = 0;
                     player.AnsweredQuestionIds.Clear();
-                    player.UsedPowerUpQuestionIds.Clear();
+                    player.UsedMysteryRounds.Clear();
+                    player.PendingFiftyFifty = false;
+                    player.PendingDoublePoints = false;
                     player.DoublePointsQuestionId = null;
                 }
 
@@ -391,9 +424,118 @@ namespace QUIZLIVE.server.Services
             }
         }
 
+        public bool TryStartMysteryBoxRoundAfterCurrentQuestion(
+            int roomId,
+            int durationSeconds,
+            out MysteryBoxRoundNotification? notification)
+        {
+            notification = null;
+
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room) ||
+                    room.IsFinished ||
+                    !room.EnableMysteryBox)
+                {
+                    return false;
+                }
+
+                if (room.CurrentQuestionIndex < 0 ||
+                    room.CurrentQuestionIndex + 1 >= room.Questions.Count)
+                {
+                    return false;
+                }
+
+                QuestionMessage currentQuestion = room.Questions[room.CurrentQuestionIndex];
+                if (!room.MysteryAfterQuestionIndices.Contains(currentQuestion.QuestionIndex))
+                    return false;
+
+                int cleanDuration = durationSeconds > 0 ? durationSeconds : 10;
+                room.IsMysteryRoundActive = true;
+                room.CurrentMysteryRoundNumber++;
+                room.MysteryRoundStartedUtc = DateTime.UtcNow;
+                room.MysteryRoundDurationSeconds = cleanDuration;
+
+                QuestionMessage nextQuestion = room.Questions[room.CurrentQuestionIndex + 1];
+
+                var msg = new MysteryBoxRoundMessage
+                {
+                    RoomId = roomId,
+                    RoundNumber = room.CurrentMysteryRoundNumber,
+                    DurationSeconds = cleanDuration,
+                    NextQuestionIndex = nextQuestion.QuestionIndex,
+                    TotalQuestions = room.Questions.Count
+                };
+
+                notification = new MysteryBoxRoundNotification(
+                    roomId,
+                    msg,
+                    room.Players.Select(p => p.Connection).ToList());
+
+                return true;
+            }
+        }
+
+        public QuestionMessage BuildQuestionForPlayer(
+            int roomId,
+            QuestionMessage baseQuestion,
+            ClientConnection playerConnection)
+        {
+            var clone = new QuestionMessage
+            {
+                RoomId = baseQuestion.RoomId,
+                QuestionId = baseQuestion.QuestionId,
+                QuestionIndex = baseQuestion.QuestionIndex,
+                TotalQuestions = baseQuestion.TotalQuestions,
+                QuestionText = baseQuestion.QuestionText,
+                OptionA = baseQuestion.OptionA,
+                OptionB = baseQuestion.OptionB,
+                OptionC = baseQuestion.OptionC,
+                OptionD = baseQuestion.OptionD,
+                TimeLimitSeconds = baseQuestion.TimeLimitSeconds,
+                EnableMysteryBox = baseQuestion.EnableMysteryBox,
+                EliminatedOptions = new List<string>(),
+                DoublePointsActive = false
+            };
+
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(roomId, out var room))
+                    return clone;
+
+                PlayerSession? player = room.Players.FirstOrDefault(
+                    p => ReferenceEquals(p.Connection, playerConnection));
+
+                if (player == null)
+                    return clone;
+
+                if (player.PendingFiftyFifty)
+                {
+                    player.PendingFiftyFifty = false;
+                    if (room.CorrectOptions.TryGetValue(baseQuestion.QuestionId, out string? correctOption))
+                    {
+                        clone.EliminatedOptions = new[] { "A", "B", "C", "D" }
+                            .Where(opt => !string.Equals(opt, correctOption, StringComparison.OrdinalIgnoreCase))
+                            .OrderBy(_ => Random.Shared.Next())
+                            .Take(2)
+                            .ToList();
+                    }
+                }
+
+                if (player.PendingDoublePoints)
+                {
+                    player.PendingDoublePoints = false;
+                    player.DoublePointsQuestionId = baseQuestion.QuestionId;
+                    clone.DoublePointsActive = true;
+                }
+            }
+
+            return clone;
+        }
+
         public PowerUpEvaluation UsePlayerPowerUp(
             int roomId,
-            int questionId,
+            int roundNumber,
             string powerUpType,
             ClientConnection playerConnection)
         {
@@ -420,17 +562,16 @@ namespace QUIZLIVE.server.Services
                         false, cleanType, "Host chưa bật chức năng Hộp quà bí ẩn cho phòng này.", new List<string>(), 0, 0);
                 }
 
-                if (room.CurrentQuestionIndex < 0 || room.CurrentQuestionIndex >= room.Questions.Count)
+                if (!room.IsMysteryRoundActive)
                 {
                     return new PowerUpEvaluation(
-                        false, cleanType, "Không tìm thấy câu hỏi hiện tại.", new List<string>(), 0, 0);
+                        false, cleanType, "Hiện không phải vòng Hộp quà bí ẩn.", new List<string>(), 0, 0);
                 }
 
-                QuestionMessage currentQuestion = room.Questions[room.CurrentQuestionIndex];
-                if (currentQuestion.QuestionId != questionId)
+                if (roundNumber > 0 && roundNumber != room.CurrentMysteryRoundNumber)
                 {
                     return new PowerUpEvaluation(
-                        false, cleanType, "Câu hỏi đã thay đổi.", new List<string>(), 0, 0);
+                        false, cleanType, "Vòng hộp quà đã kết thúc.", new List<string>(), 0, 0);
                 }
 
                 PlayerSession? player = room.Players.FirstOrDefault(
@@ -442,18 +583,11 @@ namespace QUIZLIVE.server.Services
                         false, cleanType, "Không tìm thấy người chơi.", new List<string>(), 0, 0);
                 }
 
-                if (player.AnsweredQuestionIds.Contains(questionId))
+                double elapsedSeconds = (DateTime.UtcNow - room.MysteryRoundStartedUtc).TotalSeconds;
+                if (room.MysteryRoundDurationSeconds <= 0 || elapsedSeconds >= room.MysteryRoundDurationSeconds)
                 {
                     return new PowerUpEvaluation(
-                        false, cleanType, "Bạn đã trả lời câu hỏi này rồi.", new List<string>(), 0, player.TotalScore);
-                }
-
-                int timeLimit = currentQuestion.TimeLimitSeconds;
-                double elapsedSeconds = (DateTime.UtcNow - room.CurrentQuestionStartedUtc).TotalSeconds;
-                if (timeLimit <= 0 || elapsedSeconds >= timeLimit)
-                {
-                    return new PowerUpEvaluation(
-                        false, cleanType, "Đã hết thời gian sử dụng hộp quà.", new List<string>(), 0, player.TotalScore);
+                        false, cleanType, "Đã hết thời gian chọn hộp quà.", new List<string>(), 0, player.TotalScore);
                 }
 
                 if (cleanType != PowerUpTypes.FiftyFifty &&
@@ -465,46 +599,35 @@ namespace QUIZLIVE.server.Services
                         false, cleanType, "Loại hộp quà không hợp lệ.", new List<string>(), 0, player.TotalScore);
                 }
 
-                if (player.UsedPowerUpQuestionIds.Contains(questionId))
+                if (player.UsedMysteryRounds.Contains(room.CurrentMysteryRoundNumber))
                 {
                     return new PowerUpEvaluation(
-                        false, cleanType, "Bạn đã mở hộp quà ở câu hỏi này rồi.", new List<string>(), 0, player.TotalScore);
+                        false, cleanType, "Bạn đã chọn hộp quà ở vòng này rồi.", new List<string>(), 0, player.TotalScore);
                 }
+
+                player.UsedMysteryRounds.Add(room.CurrentMysteryRoundNumber);
 
                 switch (cleanType)
                 {
                     case PowerUpTypes.FiftyFifty:
                         {
-                            if (!room.CorrectOptions.TryGetValue(questionId, out string? correctOption))
-                            {
-                                return new PowerUpEvaluation(
-                                    false, cleanType, "Không tìm thấy đáp án đúng.", new List<string>(), 0, player.TotalScore);
-                            }
-
-                            List<string> wrongOptions = new[] { "A", "B", "C", "D" }
-                                .Where(opt => !string.Equals(opt, correctOption, StringComparison.OrdinalIgnoreCase))
-                                .OrderBy(_ => Random.Shared.Next())
-                                .Take(2)
-                                .ToList();
-
-                            player.UsedPowerUpQuestionIds.Add(questionId);
+                            player.PendingFiftyFifty = true;
                             return new PowerUpEvaluation(
                                 true,
                                 cleanType,
-                                "50:50! Đã loại bỏ 2 đáp án sai.",
-                                wrongOptions,
+                                "50:50! Câu hỏi tiếp theo sẽ tự động loại bỏ 2 đáp án sai.",
+                                new List<string>(),
                                 0,
                                 player.TotalScore);
                         }
 
                     case PowerUpTypes.DoublePoints:
                         {
-                            player.UsedPowerUpQuestionIds.Add(questionId);
-                            player.DoublePointsQuestionId = questionId;
+                            player.PendingDoublePoints = true;
                             return new PowerUpEvaluation(
                                 true,
                                 cleanType,
-                                "x2 Điểm! Trả lời đúng câu này sẽ được nhân đôi điểm.",
+                                "x2 Điểm! Trả lời đúng câu tiếp theo sẽ được nhân đôi điểm.",
                                 new List<string>(),
                                 0,
                                 player.TotalScore);
@@ -512,7 +635,6 @@ namespace QUIZLIVE.server.Services
 
                     case PowerUpTypes.RandomBonus:
                         {
-                            player.UsedPowerUpQuestionIds.Add(questionId);
                             int bonus = Random.Shared.Next(2, 11) * 50;
                             player.TotalScore += bonus;
                             return new PowerUpEvaluation(
@@ -526,7 +648,6 @@ namespace QUIZLIVE.server.Services
 
                     case PowerUpTypes.RandomPenalty:
                         {
-                            player.UsedPowerUpQuestionIds.Add(questionId);
                             int penalty = Random.Shared.Next(2, 7) * 50;
                             int newScore = Math.Max(0, player.TotalScore - penalty);
                             int actualDelta = newScore - player.TotalScore;
@@ -581,6 +702,7 @@ namespace QUIZLIVE.server.Services
                 if (nextIndex >= room.Questions.Count)
                     return null;
 
+                room.IsMysteryRoundActive = false;
                 room.CurrentQuestionIndex = nextIndex;
                 room.CurrentQuestionStartedUtc = DateTime.UtcNow;
 
@@ -608,6 +730,12 @@ namespace QUIZLIVE.server.Services
                 {
                     return new AnswerEvaluation(
                         false, false, 0, 0, "Phòng đã kết thúc.");
+                }
+
+                if (room.IsMysteryRoundActive)
+                {
+                    return new AnswerEvaluation(
+                        false, false, 0, 0, "Đang trong vòng Hộp quà bí ẩn.");
                 }
 
                 if (room.CurrentQuestionIndex < 0 ||
@@ -786,6 +914,27 @@ namespace QUIZLIVE.server.Services
                     ? room.Players.Count(p => p.AnsweredQuestionIds.Contains(currentQuestion.QuestionId))
                     : 0;
 
+                if (room.IsMysteryRoundActive)
+                {
+                    double mysteryElapsed = (DateTime.UtcNow - room.MysteryRoundStartedUtc).TotalSeconds;
+                    int mysteryRemaining = Math.Max(0, (int)Math.Ceiling(room.MysteryRoundDurationSeconds - mysteryElapsed));
+                    int chosenCount = room.Players.Count(p => p.UsedMysteryRounds.Contains(room.CurrentMysteryRoundNumber));
+
+                    return new LeaderboardUpdateNotification(
+                        roomId,
+                        room.HostConnection,
+                        BuildRankedResults(room),
+                        currentQuestion?.QuestionIndex ?? 0,
+                        currentQuestion?.TotalQuestions ?? room.Questions.Count,
+                        "Người chơi đang chọn Hộp quà bí ẩn (10 giây)...",
+                        room.MysteryRoundDurationSeconds,
+                        mysteryRemaining,
+                        chosenCount,
+                        room.Players.Count,
+                        true,
+                        room.CurrentMysteryRoundNumber);
+                }
+
                 return new LeaderboardUpdateNotification(
                     roomId,
                     room.HostConnection,
@@ -864,7 +1013,15 @@ namespace QUIZLIVE.server.Services
         int TimeLimitSeconds,
         int RemainingSeconds,
         int AnsweredCount,
-        int TotalPlayers
+        int TotalPlayers,
+        bool IsMysteryBoxRound = false,
+        int MysteryRoundNumber = 0
+    );
+
+    public sealed record MysteryBoxRoundNotification(
+        int RoomId,
+        MysteryBoxRoundMessage Message,
+        List<ClientConnection> PlayerConnections
     );
 
     public sealed record KickedPlayerNotification(

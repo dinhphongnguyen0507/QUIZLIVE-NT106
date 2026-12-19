@@ -41,7 +41,9 @@ namespace QUIZLIVE.client.Forms
         private string? _selectedOption;
 
         private bool _mysteryBoxEnabled;
-        private bool _mysteryPlanInitialized;
+        private bool _inMysteryBoxRound;
+        private bool _mysterySelectionDone;
+        private int _currentMysteryRoundNumber;
         private readonly string[] _mysterySlots =
         {
             PowerUpTypes.FiftyFifty,
@@ -49,10 +51,8 @@ namespace QUIZLIVE.client.Forms
             PowerUpTypes.RandomBonus,
             PowerUpTypes.RandomPenalty
         };
-        private readonly HashSet<int> _mysteryTriggerQuestions = new();
         private readonly HashSet<string> _eliminatedOptions = new(StringComparer.OrdinalIgnoreCase);
         private bool _doublePointsActiveForQuestion;
-        private FrmMysteryBox? _activeMysteryBox;
 
         public FrmPlayerGame()
             : this("Player", "------", 0, null, null, false)
@@ -98,6 +98,7 @@ namespace QUIZLIVE.client.Forms
                 _networkService.MessageReceived += NetworkService_MessageReceived;
 
             btnSoundToggle.Click += (s, e) => SoundEffectService.ToggleMute();
+            btnSkipMystery.Click += btnSkipMystery_Click;
             SoundEffectService.MuteChanged += UpdateSoundButtonUi;
             UpdateSoundButtonUi();
         }
@@ -137,6 +138,24 @@ namespace QUIZLIVE.client.Forms
                         ProtocolJson.ReadData<QuestionMessage>(message.Data);
                     if (question != null)
                         DisplayQuestion(question);
+                }
+                catch
+                {
+                }
+
+                return;
+            }
+            if (message.Type == MessageTypes.MysteryBoxRound)
+            {
+                try
+                {
+                    MysteryBoxRoundMessage? round =
+                        ProtocolJson.ReadData<MysteryBoxRoundMessage>(message.Data);
+                    if (round == null || (_roomId > 0 && round.RoomId != _roomId))
+                        return;
+
+                    if (!IsDisposed && !Disposing && IsHandleCreated)
+                        BeginInvoke(new Action(() => ShowMysteryBoxRoundOnUi(round)));
                 }
                 catch
                 {
@@ -198,7 +217,8 @@ namespace QUIZLIVE.client.Forms
                 return;
 
             _resultsShown = true;
-            _activeMysteryBox?.ForceClose();
+            _inMysteryBoxRound = false;
+            btnSkipMystery.Visible = false;
             questionTimer.Stop();
             _timeUp = true;
 
@@ -222,13 +242,19 @@ namespace QUIZLIVE.client.Forms
         }
         private void ShowGameFinished()
         {
-            _activeMysteryBox?.ForceClose();
+            _inMysteryBoxRound = false;
+            btnSkipMystery.Visible = false;
             questionTimer.Stop();
 
             _timeUp = true;
 
+            lblQuestion.BackColor = Color.White;
+            lblQuestion.ForeColor = Color.FromArgb(35, 27, 49);
+            pnlStatusCard.BackColor = Color.White;
+
             foreach (Button answerButton in _answerButtons)
             {
+                answerButton.TextAlign = ContentAlignment.MiddleLeft;
                 LockButtonVisual(
                     answerButton,
                     Color.FromArgb(196, 193, 208),
@@ -335,11 +361,21 @@ namespace QUIZLIVE.client.Forms
             _currentQuestionId = question.QuestionId;
             _currentQuestion = question;
 
-            _activeMysteryBox?.ForceClose();
+            _inMysteryBoxRound = false;
+            _mysterySelectionDone = false;
+            btnSkipMystery.Visible = false;
             _eliminatedOptions.Clear();
-            _doublePointsActiveForQuestion = false;
+            _doublePointsActiveForQuestion = question.DoublePointsActive;
             _mysteryBoxEnabled |= question.EnableMysteryBox;
-            InitializeMysteryPlanIfNeeded(question.TotalQuestions);
+
+            if (question.EliminatedOptions != null)
+            {
+                foreach (string opt in question.EliminatedOptions)
+                {
+                    if (!string.IsNullOrWhiteSpace(opt))
+                        _eliminatedOptions.Add(opt.Trim().ToUpperInvariant());
+                }
+            }
 
             questionTimer.Stop();
 
@@ -359,8 +395,11 @@ namespace QUIZLIVE.client.Forms
                 ? $"Câu {question.QuestionIndex} / {question.TotalQuestions}"
                 : $"Câu {question.QuestionIndex}";
 
+            lblQuestion.BackColor = Color.White;
+            lblQuestion.ForeColor = Color.FromArgb(35, 27, 49);
             lblQuestion.Text = question.QuestionText;
             AdjustQuestionFont();
+
             lblTimer.Text = _remainingSeconds.ToString();
             Color initialColor = totalSeconds <= 5
                 ? Color.FromArgb(226, 27, 60)
@@ -369,8 +408,28 @@ namespace QUIZLIVE.client.Forms
             pnlTimeBarFill.BackColor = initialColor;
             lblTimerCaption.Text = "GIÂY CÒN LẠI";
             lblTimerCaption.ForeColor = Color.FromArgb(70, 23, 143);
-            lblStatus.Text = "Hãy chọn đáp án của bạn";
-            lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
+            pnlStatusCard.BackColor = Color.White;
+
+            if (_eliminatedOptions.Count > 0 && _doublePointsActiveForQuestion)
+            {
+                lblStatus.ForeColor = Color.FromArgb(184, 115, 0);
+                lblStatus.Text = "ĐANG BẬT 50:50 + x2 ĐIỂM! Hãy chọn đáp án của bạn.";
+            }
+            else if (_eliminatedOptions.Count > 0)
+            {
+                lblStatus.ForeColor = Color.FromArgb(19, 104, 206);
+                lblStatus.Text = "50:50 đã tự động loại 2 đáp án sai! Hãy chọn đáp án còn lại.";
+            }
+            else if (_doublePointsActiveForQuestion)
+            {
+                lblStatus.ForeColor = Color.FromArgb(184, 115, 0);
+                lblStatus.Text = "ĐANG BẬT x2 ĐIỂM cho câu này! Hãy chọn đáp án của bạn.";
+            }
+            else
+            {
+                lblStatus.Text = "Hãy chọn đáp án của bạn";
+                lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
+            }
 
             _currentOptions = new[]
             {
@@ -384,82 +443,82 @@ namespace QUIZLIVE.client.Forms
             {
                 Color baseColor = _answerColors[i];
                 Button btn = _answerButtons[i];
-                btn.Enabled = true;
-                btn.TabStop = true;
-                btn.Cursor = Cursors.Hand;
-                btn.BackColor = baseColor;
-                btn.ForeColor = Color.White;
-                btn.FlatAppearance.BorderSize = 0;
-                btn.FlatAppearance.MouseOverBackColor = DarkenColor(baseColor, 0.14);
-                btn.FlatAppearance.MouseDownBackColor = DarkenColor(baseColor, 0.24);
-                btn.Text = $"{_symbols[i]}   {_currentOptions[i]}";
+                string tag = btn.Tag?.ToString() ?? "";
+                btn.TextAlign = ContentAlignment.MiddleLeft;
+
+                if (_eliminatedOptions.Contains(tag))
+                {
+                    LockButtonVisual(
+                        btn,
+                        FadeColor(baseColor, 0.80),
+                        Color.FromArgb(140, 134, 156),
+                        0,
+                        Color.Empty);
+                    btn.Enabled = false;
+                    btn.Text = $"{_symbols[i]}   (Đã loại)";
+                }
+                else
+                {
+                    btn.Enabled = true;
+                    btn.TabStop = true;
+                    btn.Cursor = Cursors.Hand;
+                    btn.BackColor = baseColor;
+                    btn.ForeColor = Color.White;
+                    btn.FlatAppearance.BorderSize = 0;
+                    btn.FlatAppearance.MouseOverBackColor = DarkenColor(baseColor, 0.14);
+                    btn.FlatAppearance.MouseDownBackColor = DarkenColor(baseColor, 0.24);
+                    btn.Text = $"{_symbols[i]}   {_currentOptions[i]}";
+                }
             }
 
             AdjustAnswerFonts();
             UpdateTimeBar(1.0);
             questionTimer.Start();
-
-            if (_mysteryBoxEnabled &&
-                _mysteryTriggerQuestions.Contains(question.QuestionIndex) &&
-                _networkService != null)
-            {
-                ScheduleMysteryBoxPopup(question.QuestionId);
-            }
         }
 
-        private void InitializeMysteryPlanIfNeeded(int totalQuestions)
+        private void ShowMysteryBoxRoundOnUi(MysteryBoxRoundMessage round)
         {
-            if (!_mysteryBoxEnabled || _mysteryPlanInitialized || totalQuestions < 10)
+            if (IsDisposed || Disposing || _resultsShown)
                 return;
 
-            _mysteryPlanInitialized = true;
+            questionTimer.Stop();
 
-            int triggerCount = Math.Max(2, totalQuestions / 5);
-            _mysteryTriggerQuestions.Clear();
+            _inMysteryBoxRound = true;
+            _mysterySelectionDone = false;
+            _currentMysteryRoundNumber = round.RoundNumber;
+            _eliminatedOptions.Clear();
+            _doublePointsActiveForQuestion = false;
+            _timeUp = false;
+            _answerRevealed = false;
+            _selectedOption = null;
 
-            for (int seg = 0; seg < triggerCount; seg++)
-            {
-                int start = (seg * totalQuestions) / triggerCount + 1;
-                int end = ((seg + 1) * totalQuestions) / triggerCount;
-                if (end < start)
-                    end = start;
-                _mysteryTriggerQuestions.Add(Random.Shared.Next(start, end + 1));
-            }
-        }
+            int durationSeconds = round.DurationSeconds > 0 ? round.DurationSeconds : 10;
+            _totalDurationMs = durationSeconds * 1000;
+            _questionEndUtc = DateTime.UtcNow.AddMilliseconds(_totalDurationMs);
+            _remainingSeconds = durationSeconds;
+            _lastCountdownTickSecond = -1;
 
-        private async void ScheduleMysteryBoxPopup(int questionId)
-        {
-            try
-            {
-                await System.Threading.Tasks.Task.Delay(200);
-            }
-            catch
-            {
-                return;
-            }
+            lblQuestionNumber.Text = round.TotalQuestions > 0
+                ? $"HỘP QUÀ BÍ ẨN  •  Trước câu {round.NextQuestionIndex}/{round.TotalQuestions}"
+                : "HỘP QUÀ BÍ ẨN";
 
-            if (IsDisposed || Disposing || !IsHandleCreated)
-                return;
+            lblQuestion.BackColor = Color.FromArgb(46, 22, 92);
+            lblQuestion.ForeColor = Color.FromArgb(255, 213, 79);
+            lblQuestion.Text = "HỘP QUÀ BÍ ẨN!\nChọn 1 trong 4 hộp quà bên dưới hoặc bấm Bỏ qua";
+            AdjustQuestionFont();
 
-            BeginInvoke(new Action(() => OpenMysteryBoxDialog(questionId)));
-        }
+            lblTimer.Text = durationSeconds.ToString();
+            lblTimer.BackColor = Color.FromArgb(106, 27, 154);
+            pnlTimeBarFill.BackColor = Color.FromArgb(218, 20, 145);
+            lblTimerCaption.Text = "GIÂY CHỌN QUÀ";
+            lblTimerCaption.ForeColor = Color.FromArgb(106, 27, 154);
 
-        private void OpenMysteryBoxDialog(int questionId)
-        {
-            if (IsDisposed ||
-                Disposing ||
-                _resultsShown ||
-                _timeUp ||
-                _selectedOption != null ||
-                _currentQuestionId != questionId ||
-                _networkService == null ||
-                _activeMysteryBox != null)
-            {
-                return;
-            }
-
-            if ((_questionEndUtc - DateTime.UtcNow).TotalSeconds <= 1.5)
-                return;
+            pnlStatusCard.BackColor = Color.FromArgb(247, 241, 255);
+            lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
+            lblStatus.Text = "4 hộp chứa 50:50, x2 Điểm, +Điểm và -Điểm ngẫu nhiên!";
+            btnSkipMystery.Text = "Bỏ qua";
+            btnSkipMystery.Enabled = true;
+            btnSkipMystery.Visible = true;
 
             for (int i = _mysterySlots.Length - 1; i > 0; i--)
             {
@@ -467,34 +526,186 @@ namespace QUIZLIVE.client.Forms
                 (_mysterySlots[i], _mysterySlots[j]) = (_mysterySlots[j], _mysterySlots[i]);
             }
 
-            using FrmMysteryBox box = new FrmMysteryBox(
-                _mysterySlots,
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-                _questionEndUtc,
-                powerUpType => SendUsePowerUpAsync(questionId, powerUpType));
+            Color boxBg = Color.FromArgb(75, 35, 136);
+            Color boxBorder = Color.FromArgb(255, 213, 79);
 
-            _activeMysteryBox = box;
-            try
+            for (int i = 0; i < _answerButtons.Length; i++)
             {
-                box.ShowDialog(this);
-            }
-            finally
-            {
-                _activeMysteryBox = null;
+                Button btn = _answerButtons[i];
+                btn.Enabled = true;
+                btn.TabStop = true;
+                btn.Cursor = Cursors.Hand;
+                btn.BackColor = boxBg;
+                btn.ForeColor = Color.White;
+                btn.TextAlign = ContentAlignment.MiddleCenter;
+                btn.FlatAppearance.BorderSize = 2;
+                btn.FlatAppearance.BorderColor = boxBorder;
+                btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(100, 48, 176);
+                btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(58, 25, 110);
+                btn.Text = $"HỘP QUÀ #{i + 1}\n?\nNhấn để mở bí ẩn";
             }
 
-            if (IsDisposed || Disposing)
+            AdjustAnswerFonts();
+            UpdateTimeBar(1.0);
+            questionTimer.Start();
+        }
+
+        private async System.Threading.Tasks.Task HandleMysteryBoxClickAsync(int slotIndex)
+        {
+            if (!_inMysteryBoxRound || _timeUp || _mysterySelectionDone || slotIndex < 0 || slotIndex >= _mysterySlots.Length)
                 return;
 
-            UsePowerUpResponse? result = box.OpenedResult;
-            if (result != null && result.Success && _currentQuestionId == questionId)
+            if (_networkService == null)
             {
-                ApplyPowerUpEffect(result);
+                MessageBox.Show("Không có kết nối tới Server.");
+                return;
+            }
+
+            _mysterySelectionDone = true;
+            btnSkipMystery.Enabled = false;
+            string powerUpType = _mysterySlots[slotIndex];
+
+            for (int i = 0; i < _answerButtons.Length; i++)
+            {
+                Button b = _answerButtons[i];
+                b.Cursor = Cursors.Default;
+                b.TabStop = false;
+                b.FlatAppearance.MouseOverBackColor = b.BackColor;
+                b.FlatAppearance.MouseDownBackColor = b.BackColor;
+            }
+
+            lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
+            lblStatus.Text = "Đang mở hộp quà bí ẩn...";
+
+            try
+            {
+                UsePowerUpResponse? res = await SendUsePowerUpAsync(_currentMysteryRoundNumber, powerUpType);
+
+                if (IsDisposed || Disposing || !_inMysteryBoxRound)
+                    return;
+
+                if (res == null || !res.Success)
+                {
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
+                    lblStatus.Text = res?.Message ?? "Không thể mở hộp quà lúc này.";
+                    return;
+                }
+
+                for (int i = 0; i < _answerButtons.Length; i++)
+                {
+                    if (i == slotIndex)
+                    {
+                        RevealMysteryBoxButton(_answerButtons[i], res);
+                    }
+                    else
+                    {
+                        LockButtonVisual(
+                            _answerButtons[i],
+                            Color.FromArgb(52, 38, 78),
+                            Color.FromArgb(168, 156, 198),
+                            1,
+                            Color.FromArgb(92, 74, 126));
+                        _answerButtons[i].Text = $"HỘP QUÀ #{i + 1}\n(Không chọn)";
+                    }
+                }
+
+                AdjustAnswerFonts();
+
+                if (string.Equals(res.PowerUpType, PowerUpTypes.RandomPenalty, StringComparison.OrdinalIgnoreCase))
+                {
+                    SoundEffectService.PlayAnswerWrong();
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
+                }
+                else
+                {
+                    SoundEffectService.PlayMysteryRevealGood();
+                    lblStatus.ForeColor = Color.FromArgb(24, 118, 18);
+                }
+
+                lblStatus.Text = $"{res.Message}  •  Chờ câu hỏi tiếp theo...";
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed && !Disposing && _inMysteryBoxRound)
+                {
+                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
+                    lblStatus.Text = "Lỗi mở hộp quà: " + ex.Message;
+                }
             }
         }
 
+        private static void RevealMysteryBoxButton(Button btn, UsePowerUpResponse res)
+        {
+            Color bg;
+            Color border;
+            string text;
+
+            switch ((res.PowerUpType ?? "").Trim().ToUpperInvariant())
+            {
+                case PowerUpTypes.FiftyFifty:
+                    bg = Color.FromArgb(19, 104, 206);
+                    border = Color.FromArgb(144, 202, 249);
+                    text = "50 : 50\nLoại 2 đáp án sai\nở câu tiếp theo!";
+                    break;
+
+                case PowerUpTypes.DoublePoints:
+                    bg = Color.FromArgb(200, 138, 0);
+                    border = Color.FromArgb(255, 238, 88);
+                    text = "x2 ĐIỂM\nNhân đôi điểm\ncâu tiếp theo!";
+                    break;
+
+                case PowerUpTypes.RandomBonus:
+                    bg = Color.FromArgb(38, 137, 12);
+                    border = Color.FromArgb(165, 214, 167);
+                    text = $"+{res.ScoreDelta:N0} ĐIỂM\nCộng thẳng vào\ntổng điểm!";
+                    break;
+
+                case PowerUpTypes.RandomPenalty:
+                    bg = Color.FromArgb(198, 40, 40);
+                    border = Color.FromArgb(255, 138, 128);
+                    text = res.ScoreDelta < 0
+                        ? $"{res.ScoreDelta:N0} ĐIỂM\nÔ phạt ngẫu nhiên!"
+                        : "Ô TRỪ ĐIỂM\nĐiểm hiện tại là 0!";
+                    break;
+
+                default:
+                    bg = Color.FromArgb(75, 35, 136);
+                    border = Color.FromArgb(255, 213, 79);
+                    text = "HỘP QUÀ";
+                    break;
+            }
+
+            LockButtonVisual(btn, bg, Color.White, 3, border);
+            btn.TextAlign = ContentAlignment.MiddleCenter;
+            btn.Text = text;
+        }
+
+        private void btnSkipMystery_Click(object? sender, EventArgs e)
+        {
+            if (!_inMysteryBoxRound || _timeUp || _mysterySelectionDone)
+                return;
+
+            _mysterySelectionDone = true;
+            btnSkipMystery.Enabled = false;
+
+            for (int i = 0; i < _answerButtons.Length; i++)
+            {
+                LockButtonVisual(
+                    _answerButtons[i],
+                    Color.FromArgb(52, 38, 78),
+                    Color.FromArgb(168, 156, 198),
+                    1,
+                    Color.FromArgb(92, 74, 126));
+                _answerButtons[i].Text = $"HỘP QUÀ #{i + 1}\n(Đã bỏ qua)";
+            }
+
+            AdjustAnswerFonts();
+            lblStatus.ForeColor = Color.FromArgb(70, 23, 143);
+            lblStatus.Text = "Đã bỏ qua hộp quà. Đang chờ câu hỏi tiếp theo...";
+        }
+
         private async System.Threading.Tasks.Task<UsePowerUpResponse?> SendUsePowerUpAsync(
-            int questionId,
+            int roundNumber,
             string powerUpType)
         {
             if (_networkService == null)
@@ -511,7 +722,7 @@ namespace QUIZLIVE.client.Forms
                 Data = ProtocolJson.ToElement(new UsePowerUpRequest
                 {
                     RoomId = _roomId,
-                    QuestionId = questionId,
+                    RoundNumber = roundNumber,
                     PowerUpType = powerUpType
                 })
             };
@@ -521,56 +732,6 @@ namespace QUIZLIVE.client.Forms
                 MessageTypes.UsePowerUpResponse);
 
             return ProtocolJson.ReadData<UsePowerUpResponse>(response.Data);
-        }
-
-        private void ApplyPowerUpEffect(UsePowerUpResponse result)
-        {
-            string type = (result.PowerUpType ?? "").Trim().ToUpperInvariant();
-
-            switch (type)
-            {
-                case PowerUpTypes.FiftyFifty:
-                    foreach (string opt in result.EliminatedOptions)
-                        _eliminatedOptions.Add(opt.Trim().ToUpperInvariant());
-
-                    for (int i = 0; i < _answerButtons.Length; i++)
-                    {
-                        Button btn = _answerButtons[i];
-                        string tag = btn.Tag?.ToString() ?? "";
-                        if (_eliminatedOptions.Contains(tag))
-                        {
-                            LockButtonVisual(
-                                btn,
-                                FadeColor(_answerColors[i], 0.80),
-                                Color.FromArgb(140, 134, 156),
-                                0,
-                                Color.Empty);
-                            btn.Enabled = false;
-                            btn.Text = $"{_symbols[i]}   (Đã loại)";
-                        }
-                    }
-
-                    AdjustAnswerFonts();
-                    lblStatus.ForeColor = Color.FromArgb(19, 104, 206);
-                    lblStatus.Text = "50:50 đã loại 2 đáp án sai! Hãy chọn đáp án còn lại.";
-                    break;
-
-                case PowerUpTypes.DoublePoints:
-                    _doublePointsActiveForQuestion = true;
-                    lblStatus.ForeColor = Color.FromArgb(184, 115, 0);
-                    lblStatus.Text = "ĐANG BẬT x2 ĐIỂM cho câu này! Hãy chọn đáp án của bạn.";
-                    break;
-
-                case PowerUpTypes.RandomBonus:
-                    lblStatus.ForeColor = Color.FromArgb(24, 118, 18);
-                    lblStatus.Text = $"Hộp quà: +{result.ScoreDelta:N0} điểm!  •  Tổng điểm: {result.TotalScore:N0} — Hãy chọn đáp án";
-                    break;
-
-                case PowerUpTypes.RandomPenalty:
-                    lblStatus.ForeColor = Color.FromArgb(198, 28, 52);
-                    lblStatus.Text = $"{result.Message}  •  Tổng điểm: {result.TotalScore:N0} — Hãy chọn đáp án";
-                    break;
-            }
         }
 
         private void AdjustQuestionFont()
@@ -811,8 +972,18 @@ namespace QUIZLIVE.client.Forms
 
         private async void btnAnswer_Click(object? sender, EventArgs e)
         {
-            if (_timeUp || _selectedOption != null ||
-                _currentQuestion == null || sender is not Button button)
+            if (sender is not Button button)
+                return;
+
+            if (_inMysteryBoxRound)
+            {
+                int slotIndex = Array.IndexOf(_answerButtons, button);
+                if (slotIndex >= 0)
+                    await HandleMysteryBoxClickAsync(slotIndex);
+                return;
+            }
+
+            if (_timeUp || _selectedOption != null || _currentQuestion == null)
                 return;
 
             if (_networkService == null)
@@ -944,17 +1115,25 @@ namespace QUIZLIVE.client.Forms
             _remainingSeconds = secondsLeft;
             lblTimer.Text = secondsLeft.ToString();
 
-            if (_selectedOption == null && secondsLeft >= 1 && secondsLeft <= 3 && secondsLeft != _lastCountdownTickSecond)
+            bool shouldTickSound = _inMysteryBoxRound ? !_mysterySelectionDone : _selectedOption == null;
+            if (shouldTickSound && secondsLeft >= 1 && secondsLeft <= 3 && secondsLeft != _lastCountdownTickSecond)
             {
                 _lastCountdownTickSecond = secondsLeft;
                 SoundEffectService.PlayCountdownTick();
             }
 
-            Color barColor = remainingMs <= 5000.0
-                ? Color.FromArgb(226, 27, 60)
-                : Color.FromArgb(70, 23, 143);
+            Color barColor;
+            if (remainingMs <= 5000.0 && !_inMysteryBoxRound)
+                barColor = Color.FromArgb(226, 27, 60);
+            else if (_inMysteryBoxRound)
+                barColor = remainingMs <= 3000.0 ? Color.FromArgb(226, 27, 60) : Color.FromArgb(106, 27, 154);
+            else
+                barColor = Color.FromArgb(70, 23, 143);
+
             lblTimer.BackColor = barColor;
-            pnlTimeBarFill.BackColor = barColor;
+            pnlTimeBarFill.BackColor = _inMysteryBoxRound && remainingMs > 3000.0
+                ? Color.FromArgb(218, 20, 145)
+                : barColor;
 
             double ratio = Math.Clamp(remainingMs / _totalDurationMs, 0.0, 1.0);
             UpdateTimeBar(ratio);
@@ -978,8 +1157,36 @@ namespace QUIZLIVE.client.Forms
                 return;
 
             _timeUp = true;
-            _activeMysteryBox?.ForceClose();
             questionTimer.Stop();
+
+            if (_inMysteryBoxRound)
+            {
+                btnSkipMystery.Enabled = false;
+                UpdateTimeBar(0.0);
+                pnlTimeBarFill.BackColor = Color.FromArgb(103, 106, 115);
+                lblTimerCaption.Text = "CHỜ CÂU TIẾP";
+                lblTimerCaption.ForeColor = Color.FromArgb(70, 23, 143);
+
+                if (!_mysterySelectionDone)
+                {
+                    for (int i = 0; i < _answerButtons.Length; i++)
+                    {
+                        LockButtonVisual(
+                            _answerButtons[i],
+                            Color.FromArgb(52, 38, 78),
+                            Color.FromArgb(168, 156, 198),
+                            1,
+                            Color.FromArgb(92, 74, 126));
+                        _answerButtons[i].Text = $"HỘP QUÀ #{i + 1}\n(Hết giờ)";
+                    }
+
+                    AdjustAnswerFonts();
+                    lblStatus.ForeColor = Color.FromArgb(226, 27, 60);
+                    lblStatus.Text = "Hết thời gian chọn hộp quà! Đang chuyển sang câu tiếp theo...";
+                }
+                return;
+            }
+
             if (_selectedOption == null)
                 SoundEffectService.PlayTimeUp();
             UpdateTimeBar(0.0);
@@ -1010,7 +1217,6 @@ namespace QUIZLIVE.client.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            _activeMysteryBox?.ForceClose();
             SoundEffectService.MuteChanged -= UpdateSoundButtonUi;
             questionTimer.Stop();
 

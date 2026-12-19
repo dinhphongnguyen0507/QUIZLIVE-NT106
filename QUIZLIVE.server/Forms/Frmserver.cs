@@ -248,7 +248,6 @@ namespace QUIZLIVE.server
 
                             if (data == null ||
                                 data.RoomId <= 0 ||
-                                data.QuestionId <= 0 ||
                                 string.IsNullOrWhiteSpace(data.PowerUpType))
                             {
                                 result = new UsePowerUpResponse
@@ -261,7 +260,7 @@ namespace QUIZLIVE.server
 
                             PowerUpEvaluation eval = roomManager.UsePlayerPowerUp(
                                 data.RoomId,
-                                data.QuestionId,
+                                data.RoundNumber,
                                 data.PowerUpType,
                                 clientConn);
 
@@ -277,16 +276,13 @@ namespace QUIZLIVE.server
 
                             if (eval.Success)
                             {
-                                if (eval.ScoreDelta != 0)
-                                {
-                                    LeaderboardUpdateNotification? lbUpdate =
-                                        roomManager.GetHostLeaderboardUpdate(data.RoomId);
-                                    if (lbUpdate != null)
-                                        leaderboardNotifications.Add(lbUpdate);
-                                }
+                                LeaderboardUpdateNotification? lbUpdate =
+                                    roomManager.GetHostLeaderboardUpdate(data.RoomId);
+                                if (lbUpdate != null)
+                                    leaderboardNotifications.Add(lbUpdate);
 
                                 WriteLog(
-                                    $"Player dung hop qua {eval.PowerUpType} o cau {data.QuestionId} " +
+                                    $"Player mo hop qua vong #{data.RoundNumber}: {eval.PowerUpType} " +
                                     $"(RoomId = {data.RoomId}), Delta = {eval.ScoreDelta}, Tong = {eval.TotalScore}");
                             }
 
@@ -1245,16 +1241,19 @@ namespace QUIZLIVE.server
         {
             foreach (QuestionBroadcastNotification item in notifications)
             {
-                NetworkMessage message = new NetworkMessage
-                {
-                    Type = MessageTypes.QuestionData,
-                    Data = ProtocolJson.ToElement(item.Question)
-                };
-
                 foreach (ClientConnection player in item.PlayerConnections)
                 {
                     try
                     {
+                        QuestionMessage personalized =
+                            roomManager.BuildQuestionForPlayer(item.RoomId, item.Question, player);
+
+                        NetworkMessage message = new NetworkMessage
+                        {
+                            Type = MessageTypes.QuestionData,
+                            Data = ProtocolJson.ToElement(personalized)
+                        };
+
                         await player.SendMessageAsync(message);
                     }
                     catch (Exception ex)
@@ -1262,6 +1261,28 @@ namespace QUIZLIVE.server
                         WriteLog(
                             $"Khong gui duoc cau hoi RoomId = {item.RoomId}: {ex.Message}");
                     }
+                }
+            }
+        }
+
+        private async Task SendMysteryBoxRoundNotificationAsync(
+            MysteryBoxRoundNotification item)
+        {
+            NetworkMessage message = new NetworkMessage
+            {
+                Type = MessageTypes.MysteryBoxRound,
+                Data = ProtocolJson.ToElement(item.Message)
+            };
+
+            foreach (ClientConnection player in item.PlayerConnections)
+            {
+                try
+                {
+                    await player.SendMessageAsync(message);
+                }
+                catch (Exception ex)
+                {
+                    WriteLog($"Khong gui duoc vong hop qua RoomId = {item.RoomId}: {ex.Message}");
                 }
             }
         }
@@ -1341,6 +1362,30 @@ namespace QUIZLIVE.server
 
                     if (isClosing)
                         break;
+
+                    if (roomManager.TryStartMysteryBoxRoundAfterCurrentQuestion(
+                            roomId,
+                            10,
+                            out MysteryBoxRoundNotification? mysteryNotif) &&
+                        mysteryNotif != null)
+                    {
+                        await SendMysteryBoxRoundNotificationAsync(mysteryNotif);
+
+                        LeaderboardUpdateNotification? mysteryLb =
+                            roomManager.GetHostLeaderboardUpdate(roomId);
+                        if (mysteryLb != null)
+                            await SendLeaderboardNotificationsAsync(new[] { mysteryLb });
+
+                        WriteLog(
+                            $"RoomId = {roomId}: Bat dau vong Hop qua bi an #{mysteryNotif.Message.RoundNumber} " +
+                            $"({mysteryNotif.Message.DurationSeconds}s) truoc cau {mysteryNotif.Message.NextQuestionIndex}.");
+
+                        await Task.Delay(mysteryNotif.Message.DurationSeconds * 1000);
+
+                        if (isClosing)
+                            break;
+                    }
+
                     QuestionMessage? nextQuestion = roomManager.MoveToNextQuestion(roomId);
                     if (nextQuestion == null)
                     {
@@ -1500,7 +1545,9 @@ namespace QUIZLIVE.server
                             TimeLimitSeconds = item.TimeLimitSeconds,
                             RemainingSeconds = item.RemainingSeconds,
                             AnsweredCount = item.AnsweredCount,
-                            TotalPlayers = item.TotalPlayers
+                            TotalPlayers = item.TotalPlayers,
+                            IsMysteryBoxRound = item.IsMysteryBoxRound,
+                            MysteryRoundNumber = item.MysteryRoundNumber
                         })
                 };
 

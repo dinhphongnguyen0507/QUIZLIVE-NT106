@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace QUIZLIVE.shared.Messages
 {
     public class QuestionMessage
@@ -13,5 +15,7 @@ namespace QUIZLIVE.shared.Messages
         public string OptionD { get; set; } = "";
         public int TimeLimitSeconds { get; set; }
         public bool EnableMysteryBox { get; set; }
+        public List<string> EliminatedOptions { get; set; } = new();
+        public bool DoublePointsActive { get; set; }
     }
 }

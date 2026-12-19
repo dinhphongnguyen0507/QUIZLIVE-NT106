@@ -46,6 +46,7 @@ namespace QUIZLIVE.shared.Messages
         public const string KickedFromRoom = "KICKED_FROM_ROOM";
         public const string UsePowerUpRequest = "USE_POWERUP_REQUEST";
         public const string UsePowerUpResponse = "USE_POWERUP_RESPONSE";
+        public const string MysteryBoxRound = "MYSTERY_BOX_ROUND";
 
     }
 }

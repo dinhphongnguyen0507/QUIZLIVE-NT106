@@ -14,7 +14,17 @@ namespace QUIZLIVE.shared.Messages
     {
         public int RoomId { get; set; }
         public int QuestionId { get; set; }
+        public int RoundNumber { get; set; }
         public string PowerUpType { get; set; } = "";
+    }
+
+    public class MysteryBoxRoundMessage
+    {
+        public int RoomId { get; set; }
+        public int RoundNumber { get; set; }
+        public int DurationSeconds { get; set; } = 10;
+        public int NextQuestionIndex { get; set; }
+        public int TotalQuestions { get; set; }
     }
 
     public class UsePowerUpResponse

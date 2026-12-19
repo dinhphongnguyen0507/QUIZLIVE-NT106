@@ -33,6 +33,7 @@ namespace QUIZLIVE.client.Forms
             lblTimerCaption = new Label();
             pnlStatusCard = new Panel();
             lblStatus = new Label();
+            btnSkipMystery = new Button();
             layoutAnswers = new TableLayoutPanel();
             btnAnswerA = new Button();
             btnAnswerB = new Button();
@@ -207,7 +208,25 @@ namespace QUIZLIVE.client.Forms
             lblStatus.TextAlign = ContentAlignment.MiddleCenter;
             lblStatus.AutoEllipsis = false;
             lblStatus.UseMnemonic = false;
+
+            // btnSkipMystery
+            btnSkipMystery.Name = "btnSkipMystery";
+            btnSkipMystery.Dock = DockStyle.Right;
+            btnSkipMystery.Width = 148;
+            btnSkipMystery.BackColor = Color.FromArgb(70, 23, 143);
+            btnSkipMystery.ForeColor = Color.White;
+            btnSkipMystery.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnSkipMystery.FlatStyle = FlatStyle.Flat;
+            btnSkipMystery.FlatAppearance.BorderSize = 0;
+            btnSkipMystery.FlatAppearance.MouseOverBackColor = Color.FromArgb(95, 38, 178);
+            btnSkipMystery.Cursor = Cursors.Hand;
+            btnSkipMystery.Text = "Bỏ qua";
+            btnSkipMystery.UseVisualStyleBackColor = false;
+            btnSkipMystery.UseMnemonic = false;
+            btnSkipMystery.Visible = false;
+
             pnlStatusCard.Controls.Add(lblStatus);
+            pnlStatusCard.Controls.Add(btnSkipMystery);
 
             layoutCenter.Controls.Add(layoutTimer, 0, 0);
             layoutCenter.Controls.Add(pnlStatusCard, 1, 0);
@@ -361,6 +380,7 @@ namespace QUIZLIVE.client.Forms
         private Label lblTimerCaption;
         private Panel pnlStatusCard;
         private Label lblStatus;
+        private Button btnSkipMystery;
         private TableLayoutPanel layoutAnswers;
         private Button btnAnswerA;
         private Button btnAnswerB;

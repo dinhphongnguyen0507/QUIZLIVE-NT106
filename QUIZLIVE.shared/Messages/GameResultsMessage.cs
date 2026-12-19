@@ -13,5 +13,7 @@ namespace QUIZLIVE.shared.Messages
         public int RemainingSeconds { get; set; }
         public int AnsweredCount { get; set; }
         public int TotalPlayers { get; set; }
+        public bool IsMysteryBoxRound { get; set; }
+        public int MysteryRoundNumber { get; set; }
     }
 }

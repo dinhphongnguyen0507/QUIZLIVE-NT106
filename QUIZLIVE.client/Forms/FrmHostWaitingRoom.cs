@@ -28,6 +28,7 @@ namespace QUIZLIVE.client.Forms
         private bool _isMysteryBoxEnabled;
         private bool _isGameStarted;
         private int _liveCurrentQuestionIndex;
+        private int _liveMysteryRoundNumber;
         private int _liveQuestionDurationMs = 10000;
         private int _lastCountdownTickSecond = -1;
         private DateTime _liveQuestionEndUtc;
@@ -402,6 +403,27 @@ namespace QUIZLIVE.client.Forms
 
             SwitchToLiveMode();
 
+            if (data.IsMysteryBoxRound)
+            {
+                lblLiveQuestionProgress.Text = $"HỘP QUÀ BÍ ẨN #{data.MysteryRoundNumber}";
+                lblLiveQuestionPreview.Text = string.IsNullOrWhiteSpace(data.CurrentQuestionText)
+                    ? "Người chơi đang chọn Hộp quà bí ẩn (10 giây)..."
+                    : data.CurrentQuestionText;
+                lblLiveAnswered.Text = $"{data.AnsweredCount} / {data.TotalPlayers} đã chọn";
+
+                if (data.MysteryRoundNumber > 0 && data.MysteryRoundNumber != _liveMysteryRoundNumber)
+                {
+                    _liveMysteryRoundNumber = data.MysteryRoundNumber;
+                    _lastCountdownTickSecond = -1;
+                    _liveQuestionDurationMs = Math.Max(1000, data.TimeLimitSeconds * 1000);
+                    _liveQuestionEndUtc = DateTime.UtcNow.AddSeconds(Math.Max(0, data.RemainingSeconds));
+                    RefreshLiveCountdownVisuals();
+                    _liveTimer.Start();
+                }
+                return;
+            }
+
+            _liveMysteryRoundNumber = 0;
             lblLiveQuestionProgress.Text = $"Câu {data.QuestionIndex} / {data.TotalQuestions}";
             lblLiveQuestionPreview.Text = string.IsNullOrWhiteSpace(data.CurrentQuestionText)
                 ? "Đang phát câu hỏi..."
